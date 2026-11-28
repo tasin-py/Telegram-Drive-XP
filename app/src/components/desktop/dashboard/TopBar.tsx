@@ -11,12 +11,10 @@ import {
     HelpCircle,
     LayoutGrid,
     List,
-    Moon,
     MoreHorizontal,
     Settings,
     Share2,
     Keyboard,
-    Sun,
     Trash2,
     UploadCloud,
     X,
@@ -30,6 +28,7 @@ import { Button, IconButton, MenuItem, MenuPanel, SearchField, Select } from '..
 import type { SortDirection, SortField } from './FileExplorer';
 import { DEFAULT_SEARCH_FILTERS, type FileSearchFilters } from '../../../services/fileSearch';
 import { stopControlShortcuts, useTopBarController } from './useTopBarController';
+import { ThemeToggleIcon, themeToggleMenuText } from '../../shared/ThemeToggleIcon';
 
 const toolbarIcon = 'h-3.5 w-3.5';
 const menuIcon = `${toolbarIcon} text-app-text-secondary`;
@@ -93,7 +92,7 @@ export function TopBar({
     searchFilters,
     onSearchFiltersChange,
 }: TopBarProps) {
-    const { theme, toggleTheme } = useTheme();
+    const { nextToggleTheme, toggleTheme } = useTheme();
     const { t } = useTranslation();
     const { settings } = useSettings();
     const {
@@ -175,7 +174,7 @@ export function TopBar({
                                 <MenuItem onClick={() => runMoreAction(onNewFolderClick)}><FolderPlus className={menuIcon} />{t('common.create_folder')}</MenuItem>
                                 <MenuItem onClick={() => runMoreAction(onDownloadFolder)}><HardDrive className={menuIcon} />{t('files.download_folder')}</MenuItem>
                                 <MenuItem onClick={() => runMoreAction(onRemoteUploadClick)}><Globe className={menuIcon} />{t('files.remote_upload')}</MenuItem>
-                                <MenuItem onClick={() => runMoreAction(toggleTheme)}>{theme === 'dark' ? <Sun className={menuIcon} /> : <Moon className={menuIcon} />}{theme === 'dark' ? t('common.light_mode') : t('common.dark_mode')}</MenuItem>
+                                <MenuItem onClick={() => runMoreAction(toggleTheme)}><ThemeToggleIcon next={nextToggleTheme} className={menuIcon} />{themeToggleMenuText(nextToggleTheme)}</MenuItem>
                                 <MenuItem onClick={() => runMoreAction(onShowShortcuts)}><Keyboard className={menuIcon} />{t('ui_copy.keyboard_shortcuts')}</MenuItem>
                                 <MenuItem onClick={() => runMoreAction(onShowHelp)}><HelpCircle className={menuIcon} />{t('ui_copy.help_faq')}</MenuItem>
                                 <div className="my-1 h-px bg-app-border-subtle" />

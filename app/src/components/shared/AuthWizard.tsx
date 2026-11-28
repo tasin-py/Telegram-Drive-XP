@@ -1,9 +1,10 @@
 import { signInErrorKey } from './auth/signInError';
+import { QRCodeSVG } from 'qrcode.react';
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { motion } from "framer-motion";
 import { useMotionPolicy } from "../../context/MotionContext";
-import { ShieldCheck, Sun, Moon, ExternalLink, X, Heart } from "lucide-react";
+import { ShieldCheck, ExternalLink, X, Heart } from "lucide-react";
 import { load } from '@tauri-apps/plugin-store';
 import { useTheme } from '../../context/ThemeContext';
 import { open } from '@tauri-apps/plugin-shell';
@@ -18,22 +19,20 @@ import {
 
 import { Trans, useTranslation } from "react-i18next";
 import i18n from '../../i18n';
+import { ThemeToggleIcon, themeToggleLabel } from './ThemeToggleIcon';
 
 function AuthThemeToggle() {
     useTranslation();
-    const { theme, toggleTheme } = useTheme();
+    const { nextToggleTheme, toggleTheme } = useTheme();
+    const label = themeToggleLabel(nextToggleTheme);
     return (
         <button
             onClick={toggleTheme}
             className="quiet-control absolute end-4 top-[calc(1rem+env(safe-area-inset-top,24px))] z-10 flex h-9 w-9 items-center justify-center border border-app-border bg-app-surface-raised text-app-text-secondary shadow-[var(--shadow-raised)] hover:text-app-text"
-            title={theme === 'dark' ? i18n.t("common.switch_light") : i18n.t("common.switch_dark")}
-            aria-label={theme === 'dark' ? i18n.t("common.switch_light") : i18n.t("common.switch_dark")}
+            title={label}
+            aria-label={label}
         >
-            {theme === 'dark' ? (
-                <Sun className="h-4 w-4" />
-            ) : (
-                <Moon className="h-4 w-4" />
-            )}
+            <ThemeToggleIcon next={nextToggleTheme} className="h-4 w-4" />
         </button>
     );
 }
@@ -546,7 +545,7 @@ export function AuthWizard({ onLogin }: { onLogin: () => void }) {
                         className="quiet-control auth-secondary-action mx-auto px-2"
                     >
                         <Heart className="w-3.5 h-3.5 text-red-500/80" />
-                        {i18n.t("auth.donate")}
+                        Buy Me a Coffee
                     </button>
                 </div>
             </motion.div>
@@ -653,29 +652,19 @@ export function AuthWizard({ onLogin }: { onLogin: () => void }) {
                             onClick={(e) => e.stopPropagation()}
                         >
                             <div className="relative mb-5 flex items-center justify-center">
-                                <h2 className="text-center text-app-title font-semibold text-app-text">
-                                    {t('supporter_license.auth_title')}
-                                </h2>
-                                <button onClick={() => setShowDonate(false)} className="quiet-control absolute end-0 flex h-8 w-8 items-center justify-center text-app-text-secondary hover:text-app-text" aria-label={t('supporter_license.auth_close')}>
+                                <h2 className="text-center text-app-title font-semibold text-app-text">Buy Me a Coffee</h2>
+                                <button onClick={() => setShowDonate(false)} className="quiet-control absolute end-0 flex h-8 w-8 items-center justify-center text-app-text-secondary hover:text-app-text" aria-label="Close">
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
 
                             <div className="space-y-4 text-center">
-                                <p className="mb-5 text-ui leading-relaxed text-app-text-secondary">
-                                    {t('supporter_license.auth_description')}
+                                <p className="text-ui leading-relaxed text-app-text-secondary">
+                                    Telegram Drive XP is free, with no ads. If it helps you, you can buy Tasin a coffee. Scan the code or use the button.
                                 </p>
-
-                                <div className="space-y-4">
-                                    <a href="#" onClick={(e) => { e.preventDefault(); open('https://link.trustwallet.com/send?address=ltc1q6wkr5ac4u0pxx4hx7xgwn0gsaku25ws0df73rp&asset=c2'); }} className="block hover:opacity-80 transition-opacity">
-                                        <img src="/donation/ltc.svg" alt={t('supporter_license.donate_ltc')} className="mx-auto h-[28px]" />
-                                    </a>
-
-                                    <a href="#" onClick={(e) => { e.preventDefault(); open('https://link.trustwallet.com/send?asset=c0&address=bc1q5pt7m2fk6w0dzsnf6vvd5k6nw5k44785286ujy'); }} className="block hover:opacity-80 transition-opacity">
-                                        <img src="/donation/btc.svg" alt={t('supporter_license.donate_btc')} className="mx-auto h-[28px]" />
-                                    </a>
-                                    <p className="text-metadata leading-5 text-app-text-tertiary">{t('supporter_license.auth_crypto_note')}</p>
-                                </div>
+                                <div className="mx-auto w-fit bg-white p-2"><QRCodeSVG value="https://www.supportkori.com/tasinpy" size={120} /></div>
+                                <button type="button" onClick={() => void open('https://www.supportkori.com/tasinpy')} className="quiet-control xp-button mx-auto border border-app-border px-4 py-2 text-ui font-medium">Buy Me a Coffee</button>
+                                <p className="text-metadata text-app-text-tertiary">supportkori.com/tasinpy · github.com/tasin-py</p>
                             </div>
                         </motion.div>
                     </motion.div>

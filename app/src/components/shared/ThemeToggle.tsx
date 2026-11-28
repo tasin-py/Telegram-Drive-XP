@@ -1,11 +1,11 @@
-import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
+import { ThemeToggleIcon, themeToggleLabel } from './ThemeToggleIcon';
 
 export function ThemeToggle() {
-    const { theme, toggleTheme } = useTheme();
-    const { t } = useTranslation();
-    const label = theme === 'dark' ? t('common.switch_light') : t('common.switch_dark');
+    const { nextToggleTheme, toggleTheme } = useTheme();
+    useTranslation();
+    const label = themeToggleLabel(nextToggleTheme);
 
     return (
         <button
@@ -14,11 +14,7 @@ export function ThemeToggle() {
             title={label}
             aria-label={label}
         >
-            {theme === 'dark' ? (
-                <Sun className="h-5 w-5" />
-            ) : (
-                <Moon className="h-5 w-5" />
-            )}
+            <ThemeToggleIcon next={nextToggleTheme} className="h-5 w-5" />
         </button>
     );
 }

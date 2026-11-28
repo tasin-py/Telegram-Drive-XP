@@ -1,5 +1,8 @@
 import type { CustomTheme } from './themeEngine';
 
+/** Stable id of the Windows XP theme. */
+export const XP_THEME_ID = 'windows-xp';
+
 type PaletteColors = [bg: string, surface: string, primary: string, secondary: string, text: string, subtext: string];
 
 // Shared metadata and neutral overlays keep the built-in catalog small at startup.
@@ -16,6 +19,10 @@ function preset(
 
 /** Built-in theme presets. Keep existing IDs and palettes stable for saved selections. */
 export const BUILTIN_THEMES: CustomTheme[] = [
+  // Telegram Drive XP: flat classic Windows XP (desktop only, default on desktop).
+  preset(XP_THEME_ID, 'Windows XP', false,
+    ['#ECE9D8', '#FFFFFF', '#316AC5', '#0046D5', '#000000', '#4D4D4D'],
+    '#ACA899', '#E3ECFA'),
   preset('default-dark', 'Default Dark', true,
     ['#101114', '#1b1c20', '#2aabee', '#63a9ff', '#f7f7f5', '#b2b3ba'],
     'rgba(255, 255, 255, 0.1)', 'rgba(255, 255, 255, 0.055)'),

@@ -6,10 +6,9 @@
     },
     "updater": {
       "endpoints": [
-        "https://github.com/caamer20/Telegram-Drive/releases/latest/download/latest.json",
-        "https://telegram-drive.com/updates/latest.json"
+        "https://github.com/tasin-py/Telegram-Drive-XP/releases/latest/download/latest.json"
       ],
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUwN0I3MDBFMzQ5Nzk2M0MKUldROGxwYzBEbkI3VUwwOE13MURPOUtGWWVNTGNkaFZ3WEg0MHFoR0JMSlVjNXBwYksxWEhNMkoK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ4NTUwNTRGNzdGOTM4NDEKUldSQk9QbDNUd1ZWMkJaNnROSHZ6dnkwVlRMMUsxR3V0ekhEL1BzSTd5MExLdGlDYXFIK1ZvRGcK"
     }
   },
   "productName": "Telegram Drive",
@@ -24,7 +23,7 @@
   "app": {
     "windows": [
       {
-        "title": "Telegram Drive",
+        "title": "Telegram Drive XP",
         "width": 1200,
         "height": 800,
         "minWidth": 1000,

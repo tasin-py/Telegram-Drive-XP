@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, ReactNode, useLayoutEffect, useCallback } from 'react';
 import { CustomTheme, applyTheme as applyThemeToDOM, removeCustomTheme as removeCustomThemeFromDOM } from '../theme/themeEngine';
-import { BUILTIN_THEMES } from '../theme/presets';
+import { BUILTIN_THEMES, XP_THEME_ID } from '../theme/presets';
 import { triggerHaptic } from '../services/feedback';
 import {
     readActiveCustomTheme,
@@ -16,6 +16,8 @@ interface ThemeContextType {
     theme: Theme;
     themePreference: ThemePreference;
     toggleTheme: () => void;
+    /** What the light/dark toggle switches to next (desktop cycles XP → dark → light → XP). */
+    nextToggleTheme: ToggleTarget;
     setTheme: (theme: Theme) => void;
     setThemePreference: (theme: ThemePreference) => void;
     // Custom theme engine
@@ -27,12 +29,27 @@ interface ThemeContextType {
     updateCustomTheme: (id: string, patch: Partial<CustomTheme>) => void;
 }
 
+export type ToggleTarget = 'xp' | 'dark' | 'light';
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 function getSystemTheme(): Theme {
     return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches
         ? 'light'
         : 'dark';
+}
+
+/** Desktop builds (Windows, Linux, macOS) of Telegram Drive XP; Android/TV keep the original look. */
+export function isDesktopRuntime(): boolean {
+    return typeof navigator === 'undefined' || !/android|iphone|ipad/i.test(navigator.userAgent);
+}
+
+/** A first launch on desktop (no saved choice yet) starts in the Windows XP theme. */
+function getInitialCustomTheme(): string | null {
+    const saved = readActiveCustomTheme();
+    if (saved === null) return isDesktopRuntime() ? XP_THEME_ID : null;
+    if (saved === XP_THEME_ID && !isDesktopRuntime()) return null;
+    return saved || null;
 }
 
 function getInitialPreference(): ThemePreference {
@@ -66,11 +83,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);
     const theme: Theme = resolveTheme(themePreference, systemTheme);
     const [userThemes, setUserThemes] = useState<CustomTheme[]>(() => readUserThemes());
-    const [activeCustomThemeId, setActiveCustomThemeIdState] = useState<string | null>(
-        () => readActiveCustomTheme()
-    );
+    const [activeCustomThemeId, setActiveCustomThemeIdState] = useState<string | null>(getInitialCustomTheme);
 
-    const allThemes = [...BUILTIN_THEMES, ...userThemes];
+    const allThemes = [...BUILTIN_THEMES.filter(t => t.id !== XP_THEME_ID || isDesktopRuntime()), ...userThemes];
 
     useLayoutEffect(() => {
         const query = window.matchMedia('(prefers-color-scheme: light)');
@@ -101,19 +116,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         }
     }, [activeCustomThemeId, allThemes, theme]);
 
+    const nextToggleTheme: ToggleTarget = activeCustomThemeId === XP_THEME_ID
+        ? 'dark'
+        : activeCustomThemeId
+            ? (allThemes.find(t => t.id === activeCustomThemeId)?.isDark ? 'light' : 'dark')
+            : theme === 'dark'
+                ? 'light'
+                : isDesktopRuntime() ? 'xp' : 'dark';
+
     const toggleTheme = useCallback(() => {
         triggerHaptic('selection');
+        if (nextToggleTheme === 'xp') {
+            setActiveCustomThemeIdState(XP_THEME_ID);
+            writeActiveCustomTheme(XP_THEME_ID);
+            return;
+        }
         if (activeCustomThemeId) {
-            const activeTheme = allThemes.find(t => t.id === activeCustomThemeId);
-            const nextBase: Theme = activeTheme?.isDark ? 'light' : 'dark';
             setActiveCustomThemeIdState(null);
             writeActiveCustomTheme(null);
             removeCustomThemeFromDOM();
-            setThemePreferenceState(nextBase);
-        } else {
-            setThemePreferenceState(theme === 'dark' ? 'light' : 'dark');
         }
-    }, [activeCustomThemeId, allThemes, theme]);
+        setThemePreferenceState(nextToggleTheme);
+    }, [activeCustomThemeId, nextToggleTheme]);
 
     const setTheme = useCallback((newTheme: Theme) => {
         setActiveCustomThemeIdState(null);
@@ -173,9 +197,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     return (
         <ThemeContext.Provider value={{
-            theme,
+            // With a custom theme active (e.g. Windows XP), report its own light/dark
+            // so menus and toasts match what is on screen.
+            theme: activeCustomThemeId
+                ? ((allThemes.find(t => t.id === activeCustomThemeId)?.isDark ?? theme === 'dark') ? 'dark' : 'light')
+                : theme,
             themePreference,
             toggleTheme,
+            nextToggleTheme,
             setTheme,
             setThemePreference,
             customThemes: allThemes,

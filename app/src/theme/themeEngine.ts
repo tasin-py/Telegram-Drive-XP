@@ -86,6 +86,7 @@ function contrastText(color: string): string {
 export function applyTheme(theme: CustomTheme): void {
   const root = document.documentElement;
   root.classList.add('custom-theme');
+  root.classList.toggle('xp', theme.id === 'windows-xp');
 
   // Toggle dark/light class
   if (theme.isDark) {
@@ -145,7 +146,7 @@ export function applyTheme(theme: CustomTheme): void {
  * Remove the injected style block so the base @theme values take effect.
  */
 export function removeCustomTheme(): void {
-  document.documentElement.classList.remove('custom-theme');
+  document.documentElement.classList.remove('custom-theme', 'xp');
   delete document.documentElement.dataset.themeContrastAdjusted;
   const el = document.getElementById(STYLE_ID);
   if (el) el.remove();

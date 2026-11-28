@@ -1,0 +1,319 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Telegram Drive XP — flat 2D classic Windows XP look (desktop only).
+   Active while <html> has the `xp` class (theme id "windows-xp").
+   Unlayered on purpose: these rules win over Tailwind's layered utilities, so
+   components keep their markup and the original look stays one click away.
+   No gradients, no glossy bevels, no blur. Colours follow the UI-windows-XP spec.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root.xp {
+  --xp-title: #0a5bd8; --xp-title-light: #3d86f0; --xp-title-inactive: #7a96df;
+  --xp-frame: #0831d9; --xp-frame-inactive: #6f86d6;
+  --xp-face: #ece9d8; --xp-face-dark: #d6d2c2;
+  --xp-text: #000; --xp-text-soft: #4d4d4d; --xp-disabled: #aca899;
+  --xp-field: #fff; --xp-field-border: #7f9db9; --xp-field-readonly: #f7f6f0;
+  --xp-button-border: #003c74; --xp-button-face: #f5f4ee; --xp-button-pressed: #e1dfd3;
+  --xp-hover-glow: #7da2ce; --xp-focus-glow: #a8c4ee;
+  --xp-selection: #316ac5; --xp-row-hover: #e3ecfa;
+  --xp-caption: #2c6fea; --xp-close: #c8352b; --xp-green: #2ca02c; --xp-link: #0033cc;
+  --xp-group-line: #d0d0bf; --xp-group-header: #0046d5; --xp-menu-border: #aca899;
+  --xp-tip: #ffffe1; --xp-warn-border: #c9b35a; --xp-check-border: #1c5180;
+  --xp-busy-border: #7a8ca8; --xp-progress-border: #686868;
+  --xp-scroll-thumb: #c1c9d9; --xp-scroll-track: #f1f1ec;
+  --xp-pane: #7a99e1; --xp-pane-head: #fff; --xp-pane-body: #d6dff7; --xp-pane-head-text: #215dc6;
+  --xp-font: Tahoma, "Segoe UI", Verdana, sans-serif;
+  --xp-title-font: "Trebuchet MS", Tahoma, sans-serif;
+
+}
+
+/* Higher specificity than the engine's injected :root.custom-theme block. */
+:root.xp.custom-theme {
+  /* Semantic tokens of the original app, remapped to XP. */
+  --color-app-canvas: var(--xp-face);
+  --color-app-sidebar: #ffffff;
+  --color-app-surface: #fff;
+  --color-app-surface-raised: var(--xp-face);
+  --color-app-surface-sunken: #fff;
+  --color-app-accent: #2457b5;
+  --color-app-accent-hover: #2a5db0;
+  --color-app-accent-soft: #dde8ff;
+  --color-app-accent-contrast: #fff;
+  --color-app-text: var(--xp-text);
+  --color-app-text-secondary: var(--xp-text-soft);
+  --color-app-text-tertiary: #555555;
+  --color-app-border-subtle: var(--xp-face-dark);
+  --color-app-border: var(--xp-menu-border);
+  --color-app-border-strong: var(--xp-field-border);
+  --color-app-hover: var(--xp-row-hover);
+  --color-app-selected: var(--xp-row-hover);
+  --color-app-overlay: rgba(0, 0, 0, 0.25);
+  --color-app-success: #21a121;
+  --color-app-warning: #a66b11;
+  --color-app-danger: #b3261e;
+  --color-app-info: var(--xp-group-header);
+  --color-telegram-bg: var(--xp-face);
+  --color-telegram-surface: #fff;
+  --color-telegram-primary: #2457b5;
+  --color-telegram-secondary: var(--xp-group-header);
+  --color-telegram-text: var(--xp-text);
+  --color-telegram-subtext: var(--xp-text-soft);
+  --color-telegram-border: var(--xp-menu-border);
+  --color-telegram-hover: var(--xp-row-hover);
+  --color-telegram-glass-bg: var(--xp-face);
+  --color-telegram-glass-border: var(--xp-menu-border);
+
+  --radius-control: 3px;
+  --radius-container: 0;
+  --radius-overlay: 0;
+  --shadow-raised: none;
+  --shadow-floating: 2px 2px 0 rgba(0, 0, 0, 0.18);
+  --metric-toolbar-desktop: 2.25rem;
+  color-scheme: light;
+}
+
+/* ── Base type: Tahoma 11 everywhere, crisp (no smoothing tricks) ───────────── */
+:root.xp body,
+:root.xp #root,
+:root.xp .desktop-shell {
+  font-family: var(--xp-font);
+  font-size: 11px;
+  line-height: 14px;
+  -webkit-font-smoothing: auto;
+  color: var(--xp-text);
+}
+:root.xp :is(.text-ui, .text-metadata, .text-badge, .text-xs, .text-sm, .text-base) { font-size: 11px; line-height: 14px; }
+:root.xp :is(.text-lg, .text-xl, .text-app-title) { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--xp-group-header); letter-spacing: 0; }
+:root.xp :is(.text-2xl, .text-3xl) { font-size: 14px; line-height: 18px; font-weight: 700; color: var(--xp-group-header); }
+:root.xp .font-mono { font-family: "Lucida Console", Consolas, monospace; }
+:root.xp .tabular-nums { font-variant-numeric: tabular-nums; }
+
+/* ── Flatten: no blur, no gradients, square containers ─────────────────────── */
+:root.xp :is(.backdrop-blur-sm, .backdrop-blur, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .glass, .auth-glass, .quiet-toolbar, .quiet-menu) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root.xp :is([class*="bg-gradient"], .auth-gradient) { background-image: none !important; }
+:root.xp :is(.rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-lg, .rounded-container, .rounded-overlay) { border-radius: 0; }
+:root.xp :is(.rounded-md, .rounded, .rounded-control) { border-radius: 3px; }
+:root.xp :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl) { box-shadow: var(--shadow-floating); }
+:root.xp .auth-gradient { background: var(--xp-face); }
+:root.xp :is(.glass, .auth-glass) { background: var(--xp-face); border: 1px solid var(--xp-menu-border); box-shadow: var(--shadow-floating); color: var(--xp-text); }
+
+/* Animations: keep them short and only where they mean "busy". */
+:root.xp * { transition-duration: 0ms !important; }
+
+/* ── Surfaces ──────────────────────────────────────────────────────────────── */
+:root.xp .quiet-surface { background: #fff; border: 1px solid var(--xp-field-border); border-radius: 0; }
+:root.xp .quiet-raised { background: var(--xp-face); border: 1px solid var(--xp-menu-border); border-radius: 0; box-shadow: var(--shadow-floating); }
+
+/* Modals: every centered dialog panel becomes an XP window (blue frame). */
+:root.xp :is(.fixed.inset-0) > :is(.quiet-raised, .quiet-surface, .auth-glass, [role="dialog"], [class*="max-w-"]):not(.viewer-overlay *) {
+  background: var(--xp-face);
+  border: 3px solid var(--xp-frame);
+  border-top-width: 0;
+  border-radius: 0;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+  position: relative;
+  padding-top: max(var(--xp-dialog-pad, 0px), 0px);
+}
+:root.xp :is(.fixed.inset-0) > :is(.quiet-raised, .quiet-surface, .auth-glass, [role="dialog"], [class*="max-w-"]):not(.viewer-overlay *)::before {
+  content: "";
+  display: block;
+  height: 8px;
+  margin: 0 -3px;
+  background: var(--xp-title);
+  box-shadow: inset 0 1px 0 var(--xp-title-light);
+}
+
+/* ── Toolbars / chrome rows ────────────────────────────────────────────────── */
+:root.xp .desktop-chrome-row { background: var(--xp-face); border-bottom: 1px solid var(--xp-face-dark); padding-inline: 4px; gap: 2px; }
+:root.xp .quiet-toolbar { background: var(--xp-face); border-color: var(--xp-face-dark); }
+
+/* ── Buttons ───────────────────────────────────────────────────────────────── */
+/* Toolbar-style buttons (the app's quiet controls): flat until hover. */
+:root.xp .quiet-control {
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--xp-text);
+  filter: none !important;
+}
+:root.xp .quiet-control:hover:not(:disabled) { background: #fff; border-color: var(--xp-menu-border); }
+:root.xp .quiet-control:active:not(:disabled) { background: var(--xp-button-pressed); border-color: var(--xp-menu-border); }
+:root.xp .quiet-control[aria-pressed="true"],
+:root.xp .quiet-control[aria-expanded="true"] { background: #fff; border-color: var(--xp-field-border); color: var(--xp-text); box-shadow: inset 1px 1px 0 var(--xp-face-dark); }
+
+/* Real push buttons (primary/secondary/danger and accent-filled controls). */
+:root.xp :is(.quiet-control.bg-app-accent, .quiet-control.bg-app-surface-raised, .quiet-control.toolbar-upload-action, .quiet-control.sidebar-sync-action, .quiet-control.sidebar-logout-action, .quiet-control.border-app-border, .xp-button),
+:root.xp button:is(.bg-app-accent, .bg-telegram-primary):not(.rounded-full) {
+  min-height: 23px;
+  padding-inline: 10px;
+  background: var(--xp-button-face) !important;
+  border: 1px solid var(--xp-button-border) !important;
+  border-radius: 3px;
+  color: var(--xp-text) !important;
+  font-weight: 400;
+  box-shadow: inset 0 0 0 2px transparent;
+}
+:root.xp :is(.quiet-control.bg-app-accent, .quiet-control.bg-app-surface-raised, .quiet-control.toolbar-upload-action, .quiet-control.sidebar-sync-action, .quiet-control.sidebar-logout-action, .quiet-control.border-app-border, .xp-button):hover:not(:disabled),
+:root.xp button:is(.bg-app-accent, .bg-telegram-primary):not(.rounded-full):hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--xp-hover-glow); }
+:root.xp :is(.quiet-control.bg-app-accent, .quiet-control.toolbar-upload-action, .xp-button.default),
+:root.xp :is(.quiet-control, .xp-button):focus-visible { box-shadow: inset 0 0 0 2px var(--xp-focus-glow); }
+:root.xp :is(.quiet-control.bg-app-accent, .quiet-control.bg-app-surface-raised, .quiet-control.toolbar-upload-action, .quiet-control.sidebar-sync-action, .quiet-control.sidebar-logout-action, .quiet-control.border-app-border, .xp-button):active:not(:disabled) { background: var(--xp-button-pressed) !important; }
+:root.xp :is(.quiet-control, .xp-button):disabled { opacity: 1 !important; color: var(--xp-disabled) !important; border-color: #c9c7ba !important; box-shadow: none !important; }
+:root.xp .quiet-control.sidebar-logout-action { color: var(--xp-close) !important; }
+
+/* Generic native buttons in dialogs keep XP push-button looks too. */
+:root.xp .xp-button { min-width: 75px; font: 11px var(--xp-font); }
+
+/* Focus ring: dotted, like XP. */
+:root.xp :is(button, input, select, textarea, [tabindex]):focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
+
+/* ── Fields ────────────────────────────────────────────────────────────────── */
+:root.xp :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, .settings-select) {
+  background-color: var(--xp-field);
+  border: 1px solid var(--xp-field-border) !important;
+  border-radius: 0 !important;
+  color: var(--xp-text);
+  font: 11px var(--xp-font);
+  box-shadow: none;
+}
+:root.xp :is(input, textarea)[readonly] { background-color: var(--xp-field-readonly); }
+:root.xp ::placeholder { color: #8a8a8a; }
+/* Search field wrapper: a white XP text box. */
+:root.xp label.quiet-control:has(> input[type="search"]) { background: #fff !important; border: 1px solid var(--xp-field-border) !important; border-radius: 0; height: 22px; }
+:root.xp label.quiet-control:has(> input[type="search"]) > input { border: 0 !important; background: transparent; }
+
+:root.xp input[type="checkbox"], :root.xp input[type="radio"] { accent-color: #21a121; width: 13px; height: 13px; }
+
+/* Switch → XP check box (13×13, green tick). */
+:root.xp .settings-switch { width: 22px; height: 22px; }
+:root.xp .settings-switch-track { width: 13px; height: 13px; border-radius: 0; background: #fff !important; border: 1px solid var(--xp-check-border); }
+:root.xp .settings-switch-thumb { display: none; }
+:root.xp .settings-switch[aria-checked="true"] .settings-switch-track::after {
+  content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 8px;
+  border: solid #21a121; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+:root.xp .settings-stepper { border: 1px solid var(--xp-field-border); border-radius: 0; background: #fff; }
+
+/* Range sliders: thin grooved track, small blue thumb. */
+:root.xp input[type="range"] { appearance: none; height: 4px !important; background: #fff !important; border: 1px solid var(--xp-menu-border); border-radius: 0 !important; }
+:root.xp input[type="range"]::-webkit-slider-thumb { appearance: none; width: 11px !important; height: 18px !important; border-radius: 2px !important; background: var(--xp-button-face) !important; border: 1px solid var(--xp-button-border); }
+
+/* ── Settings groups → XP group boxes ──────────────────────────────────────── */
+:root.xp .settings-group { background: transparent; border: 1px solid var(--xp-group-line); border-radius: 4px; overflow: visible; margin-top: 10px; }
+:root.xp .settings-group > h3 { color: var(--xp-group-header); font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; padding: 0 3px; margin: -7px 0 0 8px; background: var(--xp-face); width: max-content; }
+:root.xp .settings-row { min-height: 0; padding: 6px 0; border-bottom: 0; }
+:root.xp :is(.settings-row-title) { font-size: 11px; font-weight: 400; }
+:root.xp :is(.settings-row-description) { font-size: 11px; color: var(--xp-text-soft); }
+
+/* ── Menus, tooltips, toasts ───────────────────────────────────────────────── */
+:root.xp .quiet-menu, :root.xp .search-filter-panel, :root.xp [role="menu"] {
+  background: #fff !important; border: 1px solid var(--xp-menu-border) !important; border-radius: 0 !important;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2) !important; padding: 2px;
+}
+:root.xp .quiet-menu-item, :root.xp [role="menuitem"] { min-height: 22px; border-radius: 0; padding-inline: 20px 24px; font-size: 11px; color: var(--xp-text); }
+:root.xp :is(.quiet-menu-item, [role="menuitem"]):hover:not(:disabled) { background: var(--xp-selection) !important; color: #fff !important; }
+:root.xp :is(.quiet-menu-item, [role="menuitem"]):hover:not(:disabled) svg { color: #fff !important; }
+:root.xp [role="tooltip"] { background: var(--xp-tip) !important; color: #000 !important; border: 1px solid var(--xp-menu-border); border-radius: 0; font-size: 11px; }
+:root.xp [data-sonner-toast] { background: var(--xp-tip) !important; color: #000 !important; border: 1px solid #000 !important; border-radius: 0 !important; font: 11px var(--xp-font) !important; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2) !important; }
+
+/* ── Lists and selection ───────────────────────────────────────────────────── */
+:root.xp ::selection { background: var(--xp-selection); color: #fff; }
+:root.xp [aria-selected="true"], :root.xp [data-selected="true"] { background: var(--xp-selection) !important; color: #fff !important; }
+:root.xp :is([aria-selected="true"], [data-selected="true"]) :is(p, span, svg) { color: #fff !important; }
+
+/* ── Progress bars: green on white, grey frame ─────────────────────────────── */
+:root.xp [role="progressbar"] { background: #fff !important; border: 1px solid var(--xp-progress-border); border-radius: 0 !important; height: 12px; padding: 1px; }
+:root.xp [role="progressbar"] > * { background: var(--xp-green) !important; border-radius: 0 !important; }
+
+/* ── Scrollbars: thin, flat ────────────────────────────────────────────────── */
+:root.xp ::-webkit-scrollbar { width: 12px; height: 12px; }
+:root.xp ::-webkit-scrollbar-track { background: var(--xp-scroll-track); }
+:root.xp ::-webkit-scrollbar-thumb { background: var(--xp-scroll-thumb); border: 2px solid var(--xp-scroll-track); border-radius: 6px; }
+:root.xp ::-webkit-scrollbar-thumb:hover { background: #a8b3c9; }
+
+/* ── Sidebar → XP Explorer task pane ───────────────────────────────────────── */
+:root.xp .desktop-shell > aside { background: var(--xp-pane); border-inline-end: 1px solid var(--xp-frame); color: #000; }
+:root.xp .desktop-shell > aside > * > .desktop-chrome-row { background: var(--xp-pane); border-bottom: 0; }
+:root.xp .desktop-shell > aside nav { margin: 8px 10px; padding: 0 !important; background: var(--xp-pane-body); border: 1px solid #fff; border-top: 0; }
+:root.xp .desktop-shell > aside nav::before {
+  content: var(--xp-pane-title, "File and Folder Tasks");
+  position: sticky; top: 0; z-index: 1; display: block; height: 23px; padding: 0 10px;
+  background: var(--xp-pane-head); color: var(--xp-pane-head-text); font: bold 11px/23px var(--xp-font);
+  border-radius: 4px 4px 0 0; margin: 0 -1px;
+}
+:root.xp .desktop-shell > aside nav .quiet-control { color: var(--xp-pane-head-text); border-color: transparent; background: transparent; }
+:root.xp .desktop-shell > aside nav .quiet-control:hover:not(:disabled) { background: transparent; border-color: transparent; text-decoration: underline; color: #428eff; }
+:root.xp .desktop-shell > aside nav :is([aria-current="page"], [aria-current="true"], [data-active="true"], .bg-app-selected) { background: var(--xp-selection) !important; color: #fff !important; border-radius: 0; }
+:root.xp .desktop-shell > aside nav :is([aria-current="page"], [aria-current="true"], [data-active="true"], .bg-app-selected) * { color: #fff !important; }
+:root.xp .desktop-shell > aside :is(.text-app-text-tertiary, .text-app-text-secondary) { color: #1a2f66; }
+:root.xp .desktop-shell > aside > * > :last-child { background: var(--xp-pane); }
+
+/* ── File area: white Explorer view ────────────────────────────────────────── */
+:root.xp .desktop-shell > section { background: #fff; }
+:root.xp .desktop-shell > section > :is(.desktop-chrome-row, header, .quiet-toolbar) { background: var(--xp-face); }
+:root.xp .desktop-shell > section > section { background: var(--xp-face); border-bottom: 1px solid var(--xp-face-dark); padding: 6px 8px; }
+
+/* XP status bar (rendered by XpStatusBar). */
+.xp-statusbar { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 6px; flex-shrink: 0;
+  background: var(--xp-face); border-top: 1px solid var(--xp-face-dark); font: 11px var(--xp-font); color: #000; }
+.xp-statusbar > .xp-status-cell { padding: 0 8px; border-inline-start: 1px solid var(--xp-face-dark); white-space: nowrap; color: var(--xp-text-soft); }
+.xp-statusbar > .xp-status-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Busy bar: three green blocks sliding (only animates while rendered). */
+.xp-busy { width: 90px; height: 10px; border: 1px solid var(--xp-busy-border); border-radius: 2px; background: #fff; padding: 1px; overflow: hidden; box-sizing: border-box; flex-shrink: 0; }
+.xp-busy::before { content: ""; display: block; width: 22px; height: 100%;
+  background: repeating-linear-gradient(90deg, var(--xp-green) 0 6px, transparent 6px 8px);
+  animation: xp-slide 1.4s steps(28) infinite; }
+@keyframes xp-slide { from { transform: translateX(-24px); } to { transform: translateX(96px); } }
+@media (prefers-reduced-motion: reduce) { .xp-busy::before { animation-duration: 4s; } }
+
+/* ── XP window frame (Windows + Linux, drawn by XpTitleBar) ────────────────── */
+:root.xp-frame body { background: var(--xp-frame); }
+:root.xp-frame.xp-inactive body { background: var(--xp-frame-inactive); }
+:root.xp-frame #root {
+  position: fixed; inset: 28px 3px 3px 3px; width: auto; height: auto;
+  /* Containing block for every fixed overlay, so dialogs stay inside the frame. */
+  transform: translateZ(0);
+  overflow: hidden;
+  background: var(--xp-face);
+}
+:root.xp-frame.xp-maximized #root { inset: 28px 0 0 0; }
+:root.xp-frame #root :is(.h-screen) { height: 100%; }
+:root.xp-frame #root :is(.w-screen) { width: 100%; }
+:root.xp-frame #root .h-\[100dvh\] { height: 100%; }
+
+.xp-titlebar {
+  position: fixed; inset: 0 0 auto 0; height: 28px; z-index: 2147483000;
+  display: flex; align-items: center; gap: 6px; padding: 0 5px 0 6px;
+  background: var(--xp-title); box-shadow: inset 0 1px 0 var(--xp-title-light);
+  user-select: none; -webkit-user-select: none; cursor: default;
+}
+:root.xp-inactive .xp-titlebar { background: var(--xp-title-inactive); box-shadow: none; }
+.xp-titlebar > img { width: 16px; height: 16px; flex-shrink: 0; pointer-events: none; }
+.xp-titlebar > .xp-title { flex: 1; min-width: 0; color: #fff; font: bold 13px var(--xp-title-font);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.xp-caption { width: 21px; height: 21px; margin-left: 2px; border: 1px solid #fff; border-radius: 3px;
+  background: var(--xp-caption); display: grid; place-items: center; padding: 0; flex-shrink: 0; cursor: default; }
+.xp-caption:hover { opacity: 0.85; }
+.xp-caption:active { opacity: 0.65; }
+.xp-caption:focus-visible { outline: 1px dotted #fff; outline-offset: -4px; }
+.xp-caption.close { background: var(--xp-close); }
+.xp-caption svg { display: block; }
+
+/* Settings category list: flat XP list, blue selection. */
+:root.xp :is(nav, [role="tablist"]) button.quiet-control[aria-current="page"] { background: var(--xp-selection) !important; color: #fff !important; border-color: var(--xp-selection) !important; box-shadow: none; }
+:root.xp :is(nav, [role="tablist"]) button.quiet-control[aria-current="page"] * { color: #fff !important; }
+
+/* Readable status colours on the light XP face (raw Tailwind shades were tuned for dark themes). */
+:root.xp :is(.text-red-300, .text-red-400, .text-red-500, .text-rose-400) { color: #a51d14 !important; }
+:root.xp :is(.text-emerald-300, .text-emerald-400, .text-green-300, .text-green-400, .text-emerald-500) { color: #19691a !important; }
+:root.xp :is(.text-amber-300, .text-amber-400, .text-yellow-300, .text-yellow-400, .text-orange-400) { color: #7a4a00 !important; }
+:root.xp :is(.text-blue-300, .text-blue-400, .text-sky-300, .text-sky-400, .text-cyan-400) { color: #1f4fa8 !important; }
+:root.xp :is(.text-white\/60, .text-white\/70, .text-gray-400, .text-gray-500) { color: var(--xp-text-soft) !important; }
+/* Errors inside the blue task pane. */
+:root.xp .desktop-shell > aside :is(.text-app-danger, .text-red-400) { color: #5c0000 !important; }
+:root.xp :is([class*="text-yellow-"], [class*="text-amber-"]) { color: #6b4400 !important; }
+:root.xp [class*="text-red-4"], :root.xp [class*="text-red-3"] { color: #a51d14 !important; }
+:root.xp [class*="text-emerald-4"], :root.xp [class*="text-green-4"] { color: #19691a !important; }

@@ -1,7 +1,8 @@
 import {useTranslation} from 'react-i18next';
-import { lazy, useEffect, useState, type ReactNode } from 'react';
-import { Bug, Cloud, Database, Globe, HardDrive, Megaphone, Shield, Zap, Clipboard, Loader2, RefreshCw, Upload, Download } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Bug, Cloud, Database, Globe, HardDrive, Shield, Zap, Clipboard, Loader2, RefreshCw, Upload, Download } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-shell';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import type { TFunction } from 'i18next';
 import { EncryptionSettingsSection } from '../../../shared/EncryptionSettingsSection';
@@ -15,9 +16,7 @@ import {
   type SettingsSyncStatus,
 } from '../../../../services/settingsSync';
 import i18n from '../../../../i18n';
-import { LazyFeatureBoundary } from '../../../shared/LazyFeatureBoundary';
 
-const SupporterSettingsSection = lazy(() => import('./SupporterSettingsSection').then(module => ({ default: module.SupporterSettingsSection })));
 
 
 
@@ -200,7 +199,6 @@ export function PrivacySettingsTab({ crashReportingEnabled, onCrashReportingChan
           {([
             [t('privacy_destinations.device_title'), t('privacy_destinations.device_body'), Database],
             ['Telegram', t('privacy_destinations.telegram_body'), Cloud],
-            [t('privacy_destinations.sponsors_title'), t('privacy_destinations.sponsors_body'), Megaphone],
             [t('privacy_destinations.crash_title'), t('privacy_destinations.crash_body'), Bug],
           ] as const).map(([title, description, Icon]) => (
             <div key={title} className="rounded-lg border border-app-border-subtle bg-app-surface-sunken/25 p-3"><Icon className="h-4 w-4 text-app-accent" aria-hidden="true" /><strong className="mt-2 block text-xs text-app-text">{title}</strong><p className="mt-1 text-xs leading-5 text-app-text-secondary">{description}</p></div>
@@ -211,10 +209,6 @@ export function PrivacySettingsTab({ crashReportingEnabled, onCrashReportingChan
       <SettingsSyncSection settings={settings} onSettingsChange={onSettingsChange} onEnabledChange={onSettingsSyncEnabledChange} />
     </section>
   );
-}
-
-export function LicenseSettingsTab() {
-  return <section><LazyFeatureBoundary><SupporterSettingsSection /></LazyFeatureBoundary></section>;
 }
 
 interface AdvancedSettingsTabProps {
@@ -256,28 +250,77 @@ interface AboutSettingsTabProps {
   diagnosticsLoading: boolean;
   t: TFunction;
   onCopyDiagnostics: () => void;
+  onCheckForUpdates: () => void;
+  updateChecking: boolean;
 }
 
-export function AboutSettingsTab({ appVersion, diagnosticsLoading, t, onCopyDiagnostics }: AboutSettingsTabProps) {
+const BUY_ME_A_COFFEE_URL = 'https://www.supportkori.com/tasinpy';
+const XP_REPO_URL = 'https://github.com/tasin-py/Telegram-Drive-XP';
+const TASIN_GITHUB_URL = 'https://github.com/tasin-py';
+
+function AboutLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <button type="button" onClick={event => { event.preventDefault(); void open(href); }} className="xp-link inline-flex items-center gap-1.5 text-xs text-telegram-primary hover:underline">
+      <Globe className="h-3.5 w-3.5" />{children}
+    </button>
+  );
+}
+
+export function AboutSettingsTab({ appVersion, diagnosticsLoading, t, onCopyDiagnostics, onCheckForUpdates, updateChecking }: AboutSettingsTabProps) {
+  const [coffeeOpen, setCoffeeOpen] = useState(false);
   return (
     <section className="w-full space-y-4">
-      <div className="flex flex-col items-center space-y-5 py-6">
-        <img src="/logo.svg" className="h-16 w-16 drop-shadow-lg" alt={i18n.t('common.app_title')} />
-        <div className="text-center"><h3 className="text-base font-bold text-telegram-text">{i18n.t("common.app_title")}</h3><p className="mt-0.5 text-xs text-telegram-subtext">v{appVersion}</p></div>
-        <div className="h-px w-12 bg-telegram-border" />
-        <button onClick={onCopyDiagnostics} disabled={diagnosticsLoading} className="flex items-center gap-1.5 rounded-lg border border-telegram-border bg-telegram-hover px-3 py-1.5 text-xs font-medium text-telegram-subtext transition hover:bg-telegram-border/30 hover:text-telegram-text disabled:opacity-50">
-          {diagnosticsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Clipboard className="h-3 w-3" />}
-          {t('settings.copy_diagnostics')}
-        </button>
-        <div className="space-y-3 text-center">
-          <p className="text-sm font-semibold text-telegram-text">Cameron Amer</p>
-          <button onClick={event => { event.preventDefault(); void open('https://www.cameronamer.com'); }} className="flex cursor-pointer items-center justify-center gap-1.5 text-xs text-telegram-primary transition-colors hover:text-telegram-primary/80"><Globe className="h-3.5 w-3.5" />www.cameronamer.com</button>
-          <button onClick={event => { event.preventDefault(); void open('https://github.com/caamer20/telegram-drive'); }} className="flex cursor-pointer items-center justify-center gap-1.5 text-xs text-telegram-primary transition-colors hover:text-telegram-primary/80">
-            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" /></svg>
-            github.com/caamer20/telegram-drive
+      <div className="flex items-center gap-4 py-2">
+        <img src="/logo.svg" className="h-12 w-12" alt={i18n.t('common.app_title')} />
+        <div className="min-w-0">
+          <h3 className="text-base font-bold text-telegram-text">Telegram Drive XP</h3>
+          <p className="mt-0.5 text-xs text-telegram-subtext">Version <span className="tabular-nums">{appVersion}</span> · Windows XP edition</p>
+          <p className="mt-1 text-xs text-telegram-subtext">{t('settings.tagline')}</p>
+        </div>
+      </div>
+
+      <div className="settings-group px-4 pb-4">
+        <h3>Updates</h3>
+        <div className="flex flex-wrap items-center gap-2 pt-3">
+          <button type="button" onClick={onCheckForUpdates} disabled={updateChecking} className="quiet-control xp-button inline-flex min-w-[9.5rem] items-center justify-center gap-1.5 border border-app-border px-3 py-1.5 text-xs font-medium">
+            {updateChecking ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+            {t('settings.check_for_updates')}
+          </button>
+          <button type="button" onClick={onCopyDiagnostics} disabled={diagnosticsLoading} className="quiet-control xp-button inline-flex items-center gap-1.5 border border-app-border px-3 py-1.5 text-xs font-medium">
+            {diagnosticsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Clipboard className="h-3 w-3" />}
+            {t('settings.copy_diagnostics')}
           </button>
         </div>
-        <p className="max-w-[280px] text-center text-[11px] leading-relaxed text-telegram-subtext">{t('settings.tagline')}</p>
+      </div>
+
+      <div className="settings-group px-4 pb-4">
+        <h3>Credits</h3>
+        <ul className="space-y-2 pt-3 text-xs">
+          <li className="rounded-control border border-app-accent/40 bg-app-accent-soft px-3 py-2">
+            <p className="font-semibold text-telegram-text">Tasin <span className="font-normal text-telegram-subtext">— Telegram Drive XP</span></p>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1"><AboutLink href={TASIN_GITHUB_URL}>github.com/tasin-py</AboutLink><AboutLink href={XP_REPO_URL}>github.com/tasin-py/Telegram-Drive-XP</AboutLink></div>
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-telegram-subtext">Not affiliated with Telegram FZ-LLC.</p>
+      </div>
+
+      <div className="settings-group px-4 pb-4">
+        <h3>Buy Me a Coffee</h3>
+        <div className="pt-3">
+          <button type="button" onClick={() => setCoffeeOpen(value => !value)} aria-expanded={coffeeOpen} className="quiet-control xp-button inline-flex items-center gap-1.5 border border-app-border px-3 py-1.5 text-xs font-medium">
+            ☕ Buy Me a Coffee
+          </button>
+          {coffeeOpen && (
+            <div className="mt-3 flex max-w-md items-center gap-3 rounded-control border border-app-accent/40 bg-app-accent-soft p-3">
+              <div className="shrink-0 bg-white p-1.5"><QRCodeSVG value={BUY_ME_A_COFFEE_URL} size={84} /></div>
+              <div>
+                <p className="text-xs font-semibold text-telegram-text">Tasin</p>
+                <p className="mt-0.5 text-xs text-telegram-subtext">Made this Windows XP edition: the XP look, title bar and layout. Scan the code or use the button.</p>
+                <button type="button" onClick={() => void open(BUY_ME_A_COFFEE_URL)} className="quiet-control xp-button mt-2 border border-app-border px-3 py-1.5 text-xs font-medium">Buy Tasin a coffee</button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

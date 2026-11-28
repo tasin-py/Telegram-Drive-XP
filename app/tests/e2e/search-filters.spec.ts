@@ -101,6 +101,10 @@ test('filters apply immediately, persist when closed, and reset without clearing
 
 for (const theme of ['dark', 'light'] as const) {
   test(`filter controls fit the minimum desktop window in ${theme} theme`, async ({ page }, testInfo) => {
+    // Leave the default Windows XP theme for the original base themes this check covers.
+    await page.evaluate(() => localStorage.setItem('active-custom-theme-id', ''));
+    await page.reload();
+    await expect(page.getByText('Holiday folder photo.jpg', { exact: true })).toBeVisible({ timeout: 30_000 });
     await page.setViewportSize({ width: 1000, height: 650 });
     if (theme === 'light') {
       await page.getByRole('button', { name: 'Preferences', exact: true }).click();
