@@ -824,7 +824,21 @@ impl TransferEngine {
 
         let engine = self.clone();
         self.app.listen("download-progress", move |event| {
-            if let Ok(payload) = serde_json::from_str::<ProgressPayload>(event.payload()) {
+            if let Ok(mut payload) = serde_json::from_str::<ProgressPayload>(event.payload()) {
+                // One part of a split file: report it as progress of the whole file.
+                if let Some((whole, offset, total)) =
+                    crate::split_files::whole_transfer(&payload.id)
+                {
+                    let done = offset.saturating_add(payload.uploaded_bytes).min(total);
+                    payload.percent = if total == 0 {
+                        0
+                    } else {
+                        ((done as f64 / total as f64) * 100.0).min(99.0) as u8
+                    };
+                    payload.uploaded_bytes = done;
+                    payload.total_bytes = total;
+                    payload.id = whole.to_string();
+                }
                 let engine = engine.clone();
                 tauri::async_runtime::spawn(async move {
                     engine

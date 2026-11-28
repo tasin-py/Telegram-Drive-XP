@@ -1640,6 +1640,13 @@
     "password": "Le mot de passe n’a pas pu être vérifié.",
     "verify_bundle": "Vérifiez la phrase secrète et votre copie du paquet.",
     "replace_keys": "Des clés manquent dans ce paquet. Remplacer le coffre risque de rendre illisibles les fichiers qui les utilisent. Continuer ?",
-    "file_limit": "Le fichier dépasse la taille limite de Telegram. Divisez-le avant l’envoi."
+    "file_limit": "Les fichiers protégés (chiffrés) de plus de 2 Go ne peuvent pas encore être envoyés. Envoyez-le sans protection et Telegram Drive XP le découpera automatiquement."
+  },
+  "split_files": {
+    "parts_label": "{{count}} parties",
+    "incomplete_label": "{{missing}} parties sur {{count}} manquantes",
+    "open_hint": "« {{name}} » est stocké en {{count}} parties. Téléchargez-le pour l’ouvrir ; les parties sont réassemblées automatiquement.",
+    "download": "Télécharger",
+    "no_share": "« {{name}} » est stocké en plusieurs parties et ne peut pas être partagé avec un seul lien. Téléchargez-le et partagez le fichier."
   }
 }

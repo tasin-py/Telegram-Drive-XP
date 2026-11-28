@@ -1633,6 +1633,13 @@
     "password": "Kata laluan tidak dapat disahkan.",
     "verify_bundle": "Semak frasa laluan dan salinan berkas pemulihan anda.",
     "replace_keys": "Berkas ini tidak mengandungi semua kunci. Menggantikan peti besi boleh menyebabkan fail yang menggunakan kunci tersebut tidak dapat dibaca. Teruskan?",
-    "file_limit": "Fail melebihi had saiz Telegram. Bahagikannya sebelum dimuat naik."
+    "file_limit": "Fail dilindungi (disulitkan) melebihi 2 GB belum boleh dimuat naik. Muat naik tanpa perlindungan dan Telegram Drive XP akan membahagikannya secara automatik."
+  },
+  "split_files": {
+    "parts_label": "{{count}} bahagian",
+    "incomplete_label": "{{missing}} daripada {{count}} bahagian hilang",
+    "open_hint": "\"{{name}}\" disimpan dalam {{count}} bahagian. Muat turun untuk membukanya; bahagian akan dicantum secara automatik.",
+    "download": "Muat turun",
+    "no_share": "\"{{name}}\" disimpan dalam beberapa bahagian, jadi ia tidak boleh dikongsi dengan satu pautan. Muat turun dan kongsi fail itu."
   }
 }

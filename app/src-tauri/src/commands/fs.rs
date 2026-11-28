@@ -1451,6 +1451,32 @@ impl ProgressReader {
 }
 
 impl ProgressReader {
+    /// Like [`Self::with_counter`], reading from byte `offset` onwards: one
+    /// part of a file split for Telegram's size limit.
+    async fn with_counter_at(
+        path: &str,
+        counter: std::sync::Arc<std::sync::atomic::AtomicU64>,
+        offset: u64,
+    ) -> Result<(Self, u64), String> {
+        use tokio::io::AsyncSeekExt;
+        let mut file = tokio::fs::File::open(path)
+            .await
+            .map_err(|e| e.to_string())?;
+        let size = file.metadata().await.map_err(|e| e.to_string())?.len();
+        if offset > 0 {
+            file.seek(std::io::SeekFrom::Start(offset))
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        Ok((
+            Self {
+                inner: tokio::io::BufReader::new(file),
+                bytes_read: counter,
+            },
+            size,
+        ))
+    }
+
     /// Open `path` counting into `counter`, which survives a restart of the
     /// same upload so progress is reported continuously.
     async fn with_counter(
@@ -2203,6 +2229,9 @@ pub async fn cmd_cancel_transfer(
     {
         let _ = tx.send(());
     }
+    if let Some(part) = crate::split_files::active_part(&transfer_id) {
+        state.cancelled_transfers.write().await.insert(part);
+    }
     Ok(true)
 }
 
@@ -2540,20 +2569,30 @@ async fn cmd_upload_file_inner(
         state.cancelled_transfers.write().await.remove(&tid);
         return Err("Transfer cancelled".into());
     }
+    // Telegram Drive XP: a file over Telegram's limit uploads as several
+    // ordinary documents ("parts") that the app joins again on download.
+    let split = size > crate::split_files::SPLIT_ABOVE_BYTES;
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let video_metadata = prepare_video_upload_metadata(
-        &path,
-        &file_name,
-        video_upload_mode,
-        &transfer_account,
-        &mut cancel_rx,
-        app_handle.path().resource_dir().ok(),
-        bw_state.inner().clone(),
-    )
-    .await?;
+    let video_metadata = if split {
+        None
+    } else {
+        prepare_video_upload_metadata(
+            &path,
+            &file_name,
+            video_upload_mode,
+            &transfer_account,
+            &mut cancel_rx,
+            app_handle.path().resource_dir().ok(),
+            bw_state.inner().clone(),
+        )
+        .await?
+    };
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    let video_metadata =
-        prepare_video_upload_metadata(&path, &file_name, video_upload_mode).await?;
+    let video_metadata = if split {
+        None
+    } else {
+        prepare_video_upload_metadata(&path, &file_name, video_upload_mode).await?
+    };
     let video_caption = video_filename_caption_text(&file_name, video_filename_caption);
     let mut upload_reservation = match admitted_upload {
         Some(mut hold) => {
@@ -2588,15 +2627,27 @@ async fn cmd_upload_file_inner(
 
     // A large upload continues an earlier attempt for the same unchanged file.
     let source_path = std::path::Path::new(&path);
-    let resumable = if size > RESUMABLE_FROM_BYTES {
-        Some(ResumableUpload::new(
-            &transfer_account,
-            session_key(folder_id, source_path, "plain"),
-            SourceFingerprint::of(source_path).await?,
-        ))
+    let fingerprint = if size > RESUMABLE_FROM_BYTES {
+        Some(SourceFingerprint::of(source_path).await?)
     } else {
         None
     };
+    let group = match fingerprint.as_ref() {
+        Some(fingerprint) if split => {
+            crate::split_files::group_for(folder_id, source_path, fingerprint)
+        }
+        _ => String::new(),
+    };
+    let parts = crate::split_files::plan(&file_name, size, &group)?;
+    // Parts an interrupted attempt already published are not sent again.
+    let published_before = if split {
+        cached_folder_files(&app_handle, &transfer_account, folder_id)
+            .await
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    let mut first_message_id: Option<String> = None;
 
     let bytes_counter = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let _progress = spawn_upload_progress(
@@ -2621,176 +2672,269 @@ async fn cmd_upload_file_inner(
     let base_ms = net_config.retry_base_backoff_ms();
     let max_ms = net_config.retry_max_backoff_ms();
     let respect_flood = net_config.should_respect_flood_wait();
-    let mut restarted = false;
-
-    loop {
-        bytes_counter.store(0, std::sync::atomic::Ordering::Relaxed);
-        let (mut reader, file_size) =
-            ProgressReader::with_counter(&path, bytes_counter.clone()).await?;
-        if file_size != size {
-            return Err("Source file size changed before the upload started".to_string());
-        }
-        let (uploaded_file, resumed) = match send_upload_stream(
-            &client,
-            resumable.as_ref(),
-            &mut reader,
-            size,
-            file_name.clone(),
-            None,
-            &mut cancel_rx,
-            crate::traffic::Traffic {
-                network: net_config.inner().clone(),
-                account: transfer_account.clone(),
-                direction: crate::traffic::Direction::Upload,
-            },
-        )
-        .await?
+    'parts: for part in &parts {
+        if let Some(id) = split
+            .then(|| crate::split_files::published_part(&published_before, part))
+            .flatten()
         {
-            SentParts::Done { file, resumed } => (file, resumed),
-            SentParts::Restart if !restarted => {
-                restarted = true;
-                continue;
-            }
-            SentParts::Restart => {
-                return Err("The upload could not be restarted cleanly; try again".to_string())
-            }
-            SentParts::Cancelled => {
-                log::info!("Aborting upload task for transfer ID: {}", tid);
-                state.cancelled_transfers.write().await.remove(&tid);
-                return Err("Transfer cancelled".to_string());
-            }
-        };
-
-        #[cfg(not(any(target_os = "android", target_os = "ios")))]
-        let message = InputMessage::new().text("").file(uploaded_file.clone());
-        #[cfg(any(target_os = "android", target_os = "ios"))]
-        let message = match video_metadata {
-            Some(video) => InputMessage::new()
-                .text(video_caption.clone())
-                .mime_type(video.mime_type)
-                .document(uploaded_file)
-                .attribute(Attribute::Video {
-                    round_message: false,
-                    supports_streaming: true,
-                    duration: video.duration,
-                    w: video.width,
-                    h: video.height,
-                }),
-            None => InputMessage::new().text("").file(uploaded_file),
-        };
-
-        let mut last_err = String::new();
-        for attempt in 0..=max_retries {
-            transfer_account.validate()?;
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            let publication = if let Some(video) = video_metadata.as_ref() {
-                crate::desktop_video_upload::publish(
-                    video,
-                    uploaded_file.clone(),
-                    video_caption.clone(),
-                    &crate::desktop_video_upload::TelegramTransport {
-                        client: &client,
-                        peer: &peer,
-                    },
-                    &transfer_account,
-                    bw_state.inner().clone(),
-                    net_config.inner().clone(),
-                    &mut cancel_rx,
-                )
-                .await
+            log::info!(
+                "Split upload: part {} of {} is already in Telegram",
+                part.index,
+                part.count
+            );
+            first_message_id.get_or_insert_with(|| id.to_string());
+            continue;
+        }
+        let resumable = fingerprint.as_ref().map(|fingerprint| {
+            let variant = if split {
+                format!("plain-split-{}of{}", part.index, part.count)
             } else {
-                client
+                "plain".to_string()
+            };
+            ResumableUpload::new(
+                &transfer_account,
+                session_key(folder_id, source_path, &variant),
+                fingerprint.clone(),
+            )
+        });
+        let mut restarted = false;
+
+        loop {
+            bytes_counter.store(part.offset, std::sync::atomic::Ordering::Relaxed);
+            let (reader, file_size) =
+                ProgressReader::with_counter_at(&path, bytes_counter.clone(), part.offset).await?;
+            if file_size != size {
+                return Err("Source file size changed before the upload started".to_string());
+            }
+            let mut reader = tokio::io::AsyncReadExt::take(reader, part.len);
+            let (uploaded_file, resumed) = match send_upload_stream(
+                &client,
+                resumable.as_ref(),
+                &mut reader,
+                part.len,
+                part.name.clone(),
+                None,
+                &mut cancel_rx,
+                crate::traffic::Traffic {
+                    network: net_config.inner().clone(),
+                    account: transfer_account.clone(),
+                    direction: crate::traffic::Direction::Upload,
+                },
+            )
+            .await?
+            {
+                SentParts::Done { file, resumed } => (file, resumed),
+                SentParts::Restart if !restarted => {
+                    restarted = true;
+                    continue;
+                }
+                SentParts::Restart => {
+                    return Err("The upload could not be restarted cleanly; try again".to_string())
+                }
+                SentParts::Cancelled => {
+                    log::info!("Aborting upload task for transfer ID: {}", tid);
+                    state.cancelled_transfers.write().await.remove(&tid);
+                    return Err("Transfer cancelled".to_string());
+                }
+            };
+
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            let message = InputMessage::new().text("").file(uploaded_file.clone());
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let message = match video_metadata {
+                Some(video) => InputMessage::new()
+                    .text(video_caption.clone())
+                    .mime_type(video.mime_type)
+                    .document(uploaded_file)
+                    .attribute(Attribute::Video {
+                        round_message: false,
+                        supports_streaming: true,
+                        duration: video.duration,
+                        w: video.width,
+                        h: video.height,
+                    }),
+                None => InputMessage::new().text("").file(uploaded_file),
+            };
+
+            let mut last_err = String::new();
+            for attempt in 0..=max_retries {
+                transfer_account.validate()?;
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                let publication = if let Some(video) = video_metadata.as_ref() {
+                    crate::desktop_video_upload::publish(
+                        video,
+                        uploaded_file.clone(),
+                        video_caption.clone(),
+                        &crate::desktop_video_upload::TelegramTransport {
+                            client: &client,
+                            peer: &peer,
+                        },
+                        &transfer_account,
+                        bw_state.inner().clone(),
+                        net_config.inner().clone(),
+                        &mut cancel_rx,
+                    )
+                    .await
+                } else {
+                    client
+                        .send_message(&peer, message.clone())
+                        .await
+                        .map_err(map_error)
+                };
+                #[cfg(any(target_os = "android", target_os = "ios"))]
+                let publication = client
                     .send_message(&peer, message.clone())
                     .await
-                    .map_err(map_error)
-            };
-            #[cfg(any(target_os = "android", target_os = "ios"))]
-            let publication = client
-                .send_message(&peer, message.clone())
-                .await
-                .map_err(map_error);
-            match publication {
-                Ok(sent) => {
-                    crate::file_inventory::changed(&transfer_account, folder_id, &[])?;
-                    upload_reservation.commit();
-                    if let Some(resumable) = &resumable {
-                        // Published: there is nothing left to continue.
-                        if let Err(error) = resumable.discard().await {
-                            log::warn!("Could not clear finished upload progress: {error}");
+                    .map_err(map_error);
+                match publication {
+                    Ok(sent) => {
+                        crate::file_inventory::changed(&transfer_account, folder_id, &[])?;
+                        if let Some(resumable) = &resumable {
+                            // Published: there is nothing left to continue.
+                            if let Err(error) = resumable.discard().await {
+                                log::warn!("Could not clear finished upload progress: {error}");
+                            }
                         }
+                        first_message_id.get_or_insert_with(|| sent.id().to_string());
+                        continue 'parts;
                     }
-                    if !tid.is_empty() {
-                        let _ = app_handle.emit(
-                            "upload-progress",
-                            ProgressPayload {
-                                id: tid.clone(),
-                                percent: 100,
-                                uploaded_bytes: size,
-                                total_bytes: size,
-                                speed_bytes_per_sec: 0,
-                            },
+                    Err(e) => {
+                        let err = e;
+                        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                        if err == "Transfer cancelled"
+                            || err.starts_with("ACCOUNT_CHANGED")
+                            || err.starts_with("[VIDEO_SOURCE_CHANGED]")
+                        {
+                            return Err(err);
+                        }
+                        log::warn!(
+                            "send_message attempt {}/{}: {}",
+                            attempt + 1,
+                            max_retries + 1,
+                            err
                         );
-                    }
-                    return Ok(sent.id().to_string());
-                }
-                Err(e) => {
-                    let err = e;
-                    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-                    if err == "Transfer cancelled"
-                        || err.starts_with("ACCOUNT_CHANGED")
-                        || err.starts_with("[VIDEO_SOURCE_CHANGED]")
-                    {
-                        return Err(err);
-                    }
-                    log::warn!(
-                        "send_message attempt {}/{}: {}",
-                        attempt + 1,
-                        max_retries + 1,
-                        err
-                    );
-                    if parts_unusable(&err) {
-                        // Repeating the request cannot bring the parts back.
-                        last_err = err;
-                        break;
-                    }
-                    if respect_flood && err.starts_with("FLOOD_WAIT_") {
-                        if let Ok(secs) = err.trim_start_matches("FLOOD_WAIT_").parse::<u64>() {
-                            let wait = secs.min(300);
-                            log::info!("Respecting FLOOD_WAIT: sleeping {}s", wait);
-                            wait_for_telegram_cooldown(&app_handle, "Upload", wait).await;
+                        if parts_unusable(&err) {
+                            // Repeating the request cannot bring the parts back.
                             last_err = err;
-                            continue;
+                            break;
+                        }
+                        if respect_flood && err.starts_with("FLOOD_WAIT_") {
+                            if let Ok(secs) = err.trim_start_matches("FLOOD_WAIT_").parse::<u64>() {
+                                let wait = secs.min(300);
+                                log::info!("Respecting FLOOD_WAIT: sleeping {}s", wait);
+                                wait_for_telegram_cooldown(&app_handle, "Upload", wait).await;
+                                last_err = err;
+                                continue;
+                            }
+                        }
+                        last_err = err;
+                        if attempt < max_retries {
+                            let delay = backoff_ms(attempt, base_ms, max_ms);
+                            log::info!("Retrying in {}ms...", delay);
+                            tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
                         }
                     }
-                    last_err = err;
-                    if attempt < max_retries {
-                        let delay = backoff_ms(attempt, base_ms, max_ms);
-                        log::info!("Retrying in {}ms...", delay);
-                        tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-                    }
                 }
             }
-        }
 
-        if parts_unusable(&last_err) {
-            if let Some(resumable) = &resumable {
-                resumable.discard().await?;
+            if parts_unusable(&last_err) {
+                if let Some(resumable) = &resumable {
+                    resumable.discard().await?;
+                }
+                // Telegram no longer holds what an earlier attempt sent.
+                let can_restart = resumed
+                    || (cfg!(not(any(target_os = "android", target_os = "ios")))
+                        && video_metadata.is_some());
+                if can_restart && !restarted {
+                    restarted = true;
+                    continue;
+                }
             }
-            // Telegram no longer holds what an earlier attempt sent.
-            let can_restart = resumed
-                || (cfg!(not(any(target_os = "android", target_os = "ios")))
-                    && video_metadata.is_some());
-            if can_restart && !restarted {
-                restarted = true;
-                continue;
+            return Err(format!(
+                "Upload failed after {} attempts: {}",
+                max_retries + 1,
+                last_err
+            ));
+        }
+    }
+
+    upload_reservation.commit();
+    if !tid.is_empty() {
+        let _ = app_handle.emit(
+            "upload-progress",
+            ProgressPayload {
+                id: tid.clone(),
+                percent: 100,
+                uploaded_bytes: size,
+                total_bytes: size,
+                speed_bytes_per_sec: 0,
+            },
+        );
+    }
+    first_message_id.ok_or_else(|| "The upload did not publish any file".to_string())
+}
+
+/// The folder's cached listing, read without contacting Telegram. Split
+/// uploads and downloads use it to find a large file's parts.
+pub(crate) async fn cached_folder_files(
+    app: &tauri::AppHandle,
+    account: &crate::workspace::AccountGuard,
+    folder_id: Option<i64>,
+) -> Result<Vec<FileMetadata>, String> {
+    let root = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let owner = account.owner;
+    tokio::task::spawn_blocking(move || {
+        crate::workspace::store::Store::open(&root, owner)?.folder_files(folder_id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Every stored part, with its name, of each split file among `ids`; other
+/// files are returned alone. A split file with a missing part still returns
+/// the parts that exist, so that deleting it removes them all.
+async fn with_split_parts(
+    app: &tauri::AppHandle,
+    account: &crate::workspace::AccountGuard,
+    folder_id: Option<i64>,
+    ids: &[i32],
+) -> Vec<(i32, Option<crate::split_files::PartName>)> {
+    let files = cached_folder_files(app, account, folder_id)
+        .await
+        .unwrap_or_default();
+    let mut out: Vec<(i32, Option<crate::split_files::PartName>)> = Vec::new();
+    let mut seen = HashSet::new();
+    for id in ids {
+        let group = files
+            .iter()
+            .find(|file| file.id == i64::from(*id))
+            .and_then(|file| crate::split_files::parse_part_name(&file.name));
+        let Some(group) = group else {
+            if seen.insert(*id) {
+                out.push((*id, None));
+            }
+            continue;
+        };
+        let mut members: Vec<(i32, crate::split_files::PartName)> = files
+            .iter()
+            .filter_map(|file| {
+                let part = crate::split_files::parse_part_name(&file.name)?;
+                (part.group == group.group && part.count == group.count)
+                    .then(|| (i32::try_from(file.id).ok(), part))
+            })
+            .filter_map(|(id, part)| id.map(|id| (id, part)))
+            .collect();
+        members.sort_by_key(|(_, part)| part.index);
+        for (member, part) in members {
+            if seen.insert(member) {
+                out.push((member, Some(part)));
             }
         }
-        return Err(format!(
-            "Upload failed after {} attempts: {}",
-            max_retries + 1,
-            last_err
-        ));
+        if seen.insert(*id) {
+            out.push((*id, Some(group)));
+        }
     }
+    out
 }
 
 /// Build the production vault slot for a TDENC2 upload.
@@ -3302,34 +3446,51 @@ pub async fn cmd_rename_file(
     };
 
     account.validate()?;
-    client
-        .invoke(&tl::functions::messages::EditMessage {
-            peer: input_peer,
-            id: message_id,
-            no_webpage: false,
-            invert_media: false,
-            message: Some(new_name.clone()),
-            media: None,
-            reply_markup: None,
-            entities: None,
-            schedule_date: None,
-            quick_reply_shortcut_id: None,
-            schedule_repeat_period: None,
-        })
+    // A file split into parts is renamed part by part; each keeps its suffix.
+    let targets: Vec<(i32, String)> = with_split_parts(&app, &account, folder_id, &[message_id])
         .await
-        .map_err(|e| format!("Failed to rename file: {}", e))?;
+        .into_iter()
+        .map(|(id, part)| match part {
+            Some(part) => (
+                id,
+                crate::split_files::part_name(&new_name, &part.group, part.index, part.count),
+            ),
+            None => (id, new_name.clone()),
+        })
+        .collect();
+    for (id, name) in targets {
+        account.validate()?;
+        client
+            .invoke(&tl::functions::messages::EditMessage {
+                peer: input_peer.clone(),
+                id,
+                no_webpage: false,
+                invert_media: false,
+                message: Some(name.clone()),
+                media: None,
+                reply_markup: None,
+                entities: None,
+                schedule_date: None,
+                quick_reply_shortcut_id: None,
+                schedule_repeat_period: None,
+            })
+            .await
+            .map_err(|e| format!("Failed to rename file: {}", e))?;
 
-    if let Err(error) = crate::workspace::remote_changes::record(
-        &account,
-        vec![crate::workspace::remote_changes::Change::Rename {
-            folder: folder_id,
-            message: message_id,
-            name: new_name,
-        }],
-    )
-    .await
-    {
-        log::warn!("Remote rename succeeded but its account cache could not be updated: {error}");
+        if let Err(error) = crate::workspace::remote_changes::record(
+            &account,
+            vec![crate::workspace::remote_changes::Change::Rename {
+                folder: folder_id,
+                message: id,
+                name,
+            }],
+        )
+        .await
+        {
+            log::warn!(
+                "Remote rename succeeded but its account cache could not be updated: {error}"
+            );
+        }
     }
     account.validate()?;
     Ok(true)
@@ -3362,16 +3523,25 @@ pub async fn cmd_delete_file(
         return Err("The file was not found; refresh the folder".into());
     }
     account.validate()?;
+    // A file split into parts is deleted with all of its parts.
+    let message_ids: Vec<i32> = with_split_parts(&app, &account, folder_id, &[message_id])
+        .await
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     client
-        .delete_messages(&peer, &[message_id])
+        .delete_messages(&peer, &message_ids)
         .await
         .map_err(|error| error.to_string())?;
     if let Err(error) = crate::workspace::remote_changes::record(
         &account,
-        vec![crate::workspace::remote_changes::Change::Delete {
-            folder: folder_id,
-            message: message_id,
-        }],
+        message_ids
+            .iter()
+            .map(|id| crate::workspace::remote_changes::Change::Delete {
+                folder: folder_id,
+                message: *id,
+            })
+            .collect(),
     )
     .await
     {
@@ -3412,7 +3582,7 @@ pub async fn cmd_download_file(
     .await?;
     crate::workspace::with_operation_account(
         &account,
-        cmd_download_file_owned(
+        download_file_or_parts(
             req,
             app_handle,
             state,
@@ -3421,6 +3591,180 @@ pub async fn cmd_download_file(
             crypto_state,
             db_pool,
         ),
+    )
+    .await
+}
+
+/// Telegram Drive XP: a file uploaded in parts (see `split_files`) downloads
+/// every part and joins them into the original file before it is published to
+/// its destination. Any other file downloads exactly as before.
+#[cfg(not(target_os = "android"))]
+async fn download_file_or_parts(
+    req: DownloadFileRequest,
+    app_handle: tauri::AppHandle,
+    state: State<'_, TelegramState>,
+    bw_state: State<'_, Arc<BandwidthManager>>,
+    net_config: State<'_, std::sync::Arc<NetworkConfig>>,
+    crypto_state: State<'_, crate::crypto::state::CryptoState>,
+    db_pool: State<'_, DbConnection>,
+) -> Result<String, String> {
+    use crate::commands::download_destination::{
+        publish_download_file, skip_existing_download, DownloadPublication,
+    };
+    use crate::split_files;
+    let account = capture_transfer_account(
+        &app_handle,
+        req.transfer_id.as_deref().unwrap_or_default(),
+        req.owner_id.as_deref(),
+    )
+    .await?;
+    let files = cached_folder_files(&app_handle, &account, req.folder_id)
+        .await
+        .unwrap_or_default();
+    let first = files
+        .iter()
+        .find(|file| file.id == i64::from(req.message_id))
+        .and_then(|file| split_files::parse_part_name(&file.name));
+    let Some(first) = first else {
+        return cmd_download_file_owned(
+            req,
+            app_handle,
+            state,
+            bw_state,
+            net_config,
+            crypto_state,
+            db_pool,
+        )
+        .await;
+    };
+    let parts = split_files::sibling_parts(&files, &first)?;
+    let total: u64 = parts.iter().map(|part| part.size).sum();
+    let tid = req.transfer_id.clone().unwrap_or_default();
+    let destination = std::path::PathBuf::from(&req.save_path);
+    if let Some(skipped) = skip_existing_download(
+        destination.clone(),
+        req.collision_policy,
+        Some(account.clone()),
+    )
+    .await?
+    {
+        return skipped.response();
+    }
+
+    // Parts are joined next to the destination so that publishing the joined
+    // file is a rename on the same disk.
+    let directory = destination
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .to_path_buf();
+    let work = directory.join(format!(".tdsplit-{}.partial", split_files::new_work_id()));
+    tokio::fs::create_dir_all(&work)
+        .await
+        .map_err(|error| format!("Could not prepare the download folder: {error}"))?;
+    let joined_path = work.join("joined");
+
+    let result = async {
+        use tokio::io::AsyncWriteExt;
+        let mut joined = tokio::fs::File::create(&joined_path)
+            .await
+            .map_err(|error| format!("Could not create the joined file: {error}"))?;
+        let mut offset = 0u64;
+        for (index, part) in parts.iter().enumerate() {
+            if !tid.is_empty() && state.cancelled_transfers.read().await.contains(&tid) {
+                state.cancelled_transfers.write().await.remove(&tid);
+                return Err("Transfer cancelled".to_string());
+            }
+            let part_tid = (!tid.is_empty())
+                .then(|| split_files::part_transfer_id(&tid, offset, total));
+            if !tid.is_empty() {
+                split_files::set_active_part(&tid, part_tid.clone());
+            }
+            let part_path = work.join(format!("part{:03}", index + 1));
+            let response = Box::pin(cmd_download_file_owned(
+                DownloadFileRequest {
+                    owner_id: req.owner_id.clone(),
+                    collision_policy: DownloadCollisionPolicy::Replace,
+                    message_id: part.message_id,
+                    save_path: part_path.to_string_lossy().into_owned(),
+                    folder_id: req.folder_id,
+                    transfer_id: part_tid,
+                    prompt_token: None,
+                },
+                app_handle.clone(),
+                app_handle.state::<TelegramState>(),
+                app_handle.state::<Arc<BandwidthManager>>(),
+                app_handle.state::<std::sync::Arc<NetworkConfig>>(),
+                app_handle.state::<crate::crypto::state::CryptoState>(),
+                app_handle.state::<DbConnection>(),
+            ))
+            .await?;
+            let saved = serde_json::from_str::<DownloadPublication>(&response)
+                .map(|publication| std::path::PathBuf::from(publication.save_path))
+                .unwrap_or_else(|_| part_path.clone());
+            let mut source = tokio::fs::File::open(&saved)
+                .await
+                .map_err(|error| format!("Could not read downloaded part {}: {error}", index + 1))?;
+            let copied = tokio::io::copy(&mut source, &mut joined)
+                .await
+                .map_err(|error| format!("Could not join part {}: {error}", index + 1))?;
+            drop(source);
+            if copied != part.size {
+                return Err(format!(
+                    "[SPLIT_INCOMPLETE] Part {} of {} has {copied} bytes instead of {}. Try the download again.",
+                    index + 1,
+                    parts.len(),
+                    part.size
+                ));
+            }
+            let _ = tokio::fs::remove_file(&saved).await;
+            offset += part.size;
+        }
+        joined
+            .flush()
+            .await
+            .map_err(|error| format!("Could not finish the joined file: {error}"))?;
+        joined
+            .sync_all()
+            .await
+            .map_err(|error| format!("Could not finish the joined file: {error}"))?;
+        drop(joined);
+        account.validate()?;
+        publish_download_file(
+            joined_path.clone(),
+            destination.clone(),
+            req.collision_policy,
+            Some(account.clone()),
+        )
+        .await?
+        .response()
+    }
+    .await;
+    if !tid.is_empty() {
+        split_files::set_active_part(&tid, None);
+    }
+    let _ = tokio::fs::remove_dir_all(&work).await;
+    result
+}
+
+#[cfg(target_os = "android")]
+async fn download_file_or_parts(
+    req: DownloadFileRequest,
+    app_handle: tauri::AppHandle,
+    state: State<'_, TelegramState>,
+    bw_state: State<'_, Arc<BandwidthManager>>,
+    net_config: State<'_, std::sync::Arc<NetworkConfig>>,
+    crypto_state: State<'_, crate::crypto::state::CryptoState>,
+    db_pool: State<'_, DbConnection>,
+) -> Result<String, String> {
+    cmd_download_file_owned(
+        req,
+        app_handle,
+        state,
+        bw_state,
+        net_config,
+        crypto_state,
+        db_pool,
     )
     .await
 }
@@ -4300,6 +4644,12 @@ pub async fn cmd_move_files(
     let source_peer = resolve_peer(&client, source_folder_id, &state.peer_cache).await?;
     let target_peer = resolve_peer(&client, target_folder_id, &state.peer_cache).await?;
     account.validate()?;
+    // A file split into parts moves with all of its parts.
+    let message_ids: Vec<i32> = with_split_parts(&app, &account, source_folder_id, &message_ids)
+        .await
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     let forwarded = client
         .forward_messages(&target_peer, &message_ids, &source_peer)
         .await

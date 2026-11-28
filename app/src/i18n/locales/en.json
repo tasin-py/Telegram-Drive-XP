@@ -1633,6 +1633,13 @@
     "password": "That two-step verification password is incorrect. Check it and try again.",
     "verify_bundle": "Check the passphrase and your copy of the bundle.",
     "replace_keys": "This bundle lacks keys used by your vault. Replacing the vault can make files using those keys unreadable. Continue?",
-    "file_limit": "This file exceeds the Telegram size limit. Split it before uploading."
+    "file_limit": "Protected (encrypted) files over 2 GB can't be uploaded yet. Upload it without protection and Telegram Drive XP splits it into parts automatically."
+  },
+  "split_files": {
+    "parts_label": "{{count}} parts",
+    "incomplete_label": "{{missing}} of {{count}} parts missing",
+    "open_hint": "\"{{name}}\" is stored in {{count}} parts. Download it to open it; the parts are joined back automatically.",
+    "download": "Download",
+    "no_share": "\"{{name}}\" is stored in parts, so it can't be shared as one link. Download it and share the file instead."
   }
 }

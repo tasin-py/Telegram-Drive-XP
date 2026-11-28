@@ -1633,6 +1633,13 @@
     "password": "Không thể xác minh mật khẩu.",
     "verify_bundle": "Kiểm tra cụm mật khẩu và bản sao gói khôi phục của bạn.",
     "replace_keys": "Gói này thiếu một số khóa. Việc thay thế kho có thể khiến các tệp dùng những khóa đó không đọc được. Tiếp tục?",
-    "file_limit": "Tệp vượt quá giới hạn kích thước của Telegram. Hãy chia nhỏ trước khi tải lên."
+    "file_limit": "Chưa thể tải lên tệp được bảo vệ (mã hóa) trên 2 GB. Hãy tải lên không bảo vệ và Telegram Drive XP sẽ tự động chia thành nhiều phần."
+  },
+  "split_files": {
+    "parts_label": "{{count}} phần",
+    "incomplete_label": "Thiếu {{missing}} trên {{count}} phần",
+    "open_hint": "\"{{name}}\" được lưu thành {{count}} phần. Hãy tải xuống để mở; các phần sẽ được ghép lại tự động.",
+    "download": "Tải xuống",
+    "no_share": "\"{{name}}\" được lưu thành nhiều phần nên không thể chia sẻ bằng một liên kết. Hãy tải xuống rồi chia sẻ tệp."
   }
 }

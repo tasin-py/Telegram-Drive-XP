@@ -1633,6 +1633,13 @@
     "password": "密碼驗證失敗。",
     "verify_bundle": "請檢查通關密語和已儲存的復原套件副本。",
     "replace_keys": "此套件缺少部分金鑰。取代保險庫可能導致使用這些金鑰的檔案無法讀取。要繼續嗎？",
-    "file_limit": "檔案超過 Telegram 的大小限制，請分割後再上傳。"
+    "file_limit": "超過 2 GB 的受保護（加密）檔案暫時無法上傳。請不加保護上傳，Telegram Drive XP 會自動將其分卷。"
+  },
+  "split_files": {
+    "parts_label": "{{count}} 個分卷",
+    "incomplete_label": "{{count}} 個分卷中缺少 {{missing}} 個",
+    "open_hint": "「{{name}}」以 {{count}} 個分卷儲存。下載後即可開啟，分卷會自動合併。",
+    "download": "下載",
+    "no_share": "「{{name}}」以分卷儲存，無法透過一個連結分享。請下載後分享檔案。"
   }
 }

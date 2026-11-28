@@ -8,7 +8,6 @@ use grammers_client::types::Media;
 use std::net::TcpListener;
 use std::sync::Arc;
 
-
 struct MediaResolutionEntry<T> {
     account: crate::workspace::AccountGuard,
     created: std::time::Instant,
@@ -972,7 +971,6 @@ pub(crate) fn start_server_with_listener(
             .app_data(transcode_data.clone())
             .app_data(crypto_data.clone())
             .app_data(share_root.clone());
-
 
         app.service(stream_media)
             .configure(crate::share_routes::configure_share_routes)

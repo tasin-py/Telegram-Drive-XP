@@ -51,6 +51,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { XP_THEME_ID } from '../../theme/presets';
 import { useActionScope } from '../../hooks/useActionScope';
 import { DEFAULT_SEARCH_FILTERS, filterAndRankFiles, type FileSearchFilters } from '../../services/fileSearch';
+import { groupSplitFiles, isSplitFile } from '../../services/splitFiles';
 import { markDesktopFrontendReady, markDesktopFrontendUnready, type DesktopNavigationRequest } from '../../services/desktopLifecycle';
 import { fileQueryKey, invalidateFolderFileQueries, refreshFolderFiles, updateFileQueryData } from '../../services/fileListRefresh';
 import { getAdjacentPreview, previewFileKey, samePreviewFile as sameFile } from '../../services/previewNavigation';
@@ -258,7 +259,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         return () => window.removeEventListener('telegram-drive-open-settings', openSettings);
     }, []);
 
-    const { data: allFiles = [], isLoading, error } = useQuery({
+    const { data: listedFiles = [], isLoading, error } = useQuery({
         queryKey: fileQueryKey(accountId, activeFolderId, activeSmartView ?? 'folder'),
         queryFn: async ({ signal }) => {
             if (!accountId) throw new Error('ACCOUNT_REQUIRED');
@@ -307,8 +308,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     });
 
     const filteringFiles = searchTerm.trim().length > 0 || searchFilters.type !== 'all' || searchFilters.size !== 'any' || searchFilters.date !== 'any';
+    // Telegram Drive XP: the parts of a file over 2 GB show as one file.
+    const allFiles = useMemo(() => groupSplitFiles(listedFiles), [listedFiles]);
     const displayedFiles = useMemo(() => {
-        if (searchFilters.scope === 'all') return searchResults;
+        if (searchFilters.scope === 'all') return groupSplitFiles(searchResults);
         return filterAndRankFiles(allFiles, searchTerm, searchFilters);
     }, [allFiles, searchResults, searchTerm, searchFilters]);
     const isCrossFolderView = activeSmartView !== null
@@ -343,10 +346,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
     } = useFileOperations(activeFolderId, selectedIds, setSelectedIds, displayedFiles, queueBulkDownload, accountId);
 
-    const handleBulkShare = useCallback(() => createBulkShares(
-        displayedFiles.filter(file => selectedIds.includes(file.id) && file.type !== 'folder'),
-        () => setSelectedIds([]),
-    ), [createBulkShares, displayedFiles, selectedIds]);
+    const handleBulkShare = useCallback(() => {
+        const selected = displayedFiles.filter(file => selectedIds.includes(file.id) && file.type !== 'folder');
+        for (const file of selected.filter(isSplitFile)) toast.info(t('split_files.no_share', { name: file.name }));
+        return createBulkShares(selected.filter(file => !isSplitFile(file)), () => setSelectedIds([]));
+    }, [createBulkShares, displayedFiles, selectedIds, t]);
 
     const handleSelectAll = useCallback(() => {
         if (isCrossFolderView) {
@@ -513,6 +517,16 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     });
 
     const handlePreview = (file: TelegramFile, orderedFiles?: TelegramFile[], localPath?: string) => {
+        // A file stored in parts opens only after it is downloaded and joined.
+        if (isSplitFile(file) && !localPath) {
+            toast.info(t('split_files.open_hint', { name: file.name, count: file.split_parts }), {
+                action: {
+                    label: t('split_files.download'),
+                    onClick: () => { void queueDownload(file.id, file.name, sourceFolder(file, activeFolderId), file.size); },
+                },
+            });
+            return;
+        }
         setLocalPreview(localPath ? { key: previewFileKey(file), path: localPath } : null);
         if (localPath && !isMediaFile(file.name) && !isPdfFile(file.name) && !isImageFile(file.name)) {
             setPlayingFile(null); setPreviewFile(null); setPdfFile(null); setArchiveViewFile(null);
@@ -948,7 +962,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                     onFolderUpload={handleFolderUpload}
                     showFolderUpload={settings.zipFolders}
                     onToggleSelection={handleToggleSelection}
-                    onShare={setShareFile}
+                    onShare={(file: TelegramFile) => {
+                        if (isSplitFile(file)) toast.info(t('split_files.no_share', { name: file.name }));
+                        else setShareFile(file);
+                    }}
                     onRename={handleRename}
                     onFileMove={handleFileMove}
                     cardScale={cardScale}

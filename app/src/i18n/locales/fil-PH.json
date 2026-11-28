@@ -1633,6 +1633,13 @@
     "password": "Hindi maberipika ang password.",
     "verify_bundle": "Suriin ang passphrase at ang kopya mo ng bundle.",
     "replace_keys": "May mga susi na wala sa bundle na ito. Kapag pinalitan ang vault, maaaring hindi na mabasa ang mga file na gumagamit ng mga susing iyon. Magpatuloy?",
-    "file_limit": "Lampas ang file sa limitasyon ng laki ng Telegram. Hatiin ito bago i-upload."
+    "file_limit": "Hindi pa maa-upload ang mga protektadong (naka-encrypt) file na lampas 2 GB. I-upload ito nang walang proteksyon at awtomatiko itong hahatiin ng Telegram Drive XP."
+  },
+  "split_files": {
+    "parts_label": "{{count}} bahagi",
+    "incomplete_label": "Kulang ang {{missing}} sa {{count}} bahagi",
+    "open_hint": "Ang \"{{name}}\" ay naka-imbak sa {{count}} bahagi. I-download ito para mabuksan; awtomatikong pagsasamahin ang mga bahagi.",
+    "download": "I-download",
+    "no_share": "Ang \"{{name}}\" ay naka-imbak nang hati-hati kaya hindi ito maibabahagi sa iisang link. I-download ito at ibahagi ang file."
   }
 }

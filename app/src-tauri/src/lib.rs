@@ -76,6 +76,7 @@ pub mod process_util;
 pub mod proxy_secret;
 pub mod resumable_upload;
 pub mod socks5_bridge;
+pub mod split_files;
 pub mod startup_failure;
 mod startup_smoke;
 pub mod temp_artifacts;
@@ -984,7 +985,6 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init());
 
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_notification::init());
 
@@ -1714,7 +1714,6 @@ pub fn run() {
                     handle.stop(false).await;
                 });
             }
-
 
             // 3. Immediate fallbacks for local servers when ExitRequested was bypassed.
             if let Some(handle) = app_handle.state::<ApiServerLifecycle>().0.begin_shutdown() {

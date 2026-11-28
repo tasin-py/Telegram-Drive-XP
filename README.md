@@ -35,6 +35,7 @@ Telegram Drive turns Telegram's familiar file storage into a focused, desktop-st
 - **Flat 2D.** No gradients, no blur, no glossy bevels, and no decorative animation, which also keeps rendering light.
 - **XP is the default theme on desktop.** The original modern look and every other theme are still available in **Settings → Themes**. Choosing another theme brings back the operating system's window frame.
 - **No ads, no sponsor content and no paid license.** Every feature is free.
+- **Files over 2 GB.** Telegram limits one file to 2 GB. Telegram Drive XP splits a bigger file into parts of about 1.9 GB on upload, shows it as one file (for example `Movie.mkv — 4.19 GB · 3 parts`), and joins the parts back into the original file when you download it. Rename, move and delete act on all parts together. See [Large files](#large-files-over-2-gb).
 
 ### Credits
 
@@ -51,6 +52,7 @@ If Telegram Drive XP helps you, you can [buy me a coffee](https://www.supportkor
 - [First-time setup](#first-time-setup)
 - [Features](#features)
 - [Screenshots](#screenshots)
+- [Large files (over 2 GB)](#large-files-over-2-gb)
 - [Folder Sync](#folder-sync-desktop)
 - [Encryption](#optional-client-side-encryption-beta-format-frozen)
 - [Privacy and security](#privacy-and-security)
@@ -177,6 +179,22 @@ Windows XP edition on the desktop. These were captured from the real app with sa
 | ![Telegram Drive XP settings with XP group boxes](Docs/assets/xp/xp-settings.png) | ![Telegram Drive XP About page with Check for Updates and Buy Me a Coffee](Docs/assets/xp/xp-about.png) |
 
 Telegram Drive XP is published for desktop (Windows, Linux and macOS).
+
+## Large files (over 2 GB)
+
+Telegram accepts files up to 2 GB. On desktop, Telegram Drive XP handles bigger files for you:
+
+- **Upload:** a file over 2 GB is uploaded as numbered parts of about 1.9 GB each, with one progress bar for the whole file. If an upload is interrupted, a retry skips the parts that are already in Telegram.
+- **In the file list:** the parts appear as one file with its total size and number of parts. A file with a missing part (for example an unfinished upload) says how many parts are missing.
+- **Download:** every part is downloaded and joined into the original file before it is saved to your folder. Pause and cancel work on the whole file.
+- **Rename, move and delete** act on all parts together.
+
+Limits:
+
+- A split file can't be previewed or played directly; download it to open it.
+- A split file can't be shared as one link.
+- Protected (encrypted) uploads are still limited to 2 GB. Upload a bigger file without protection to have it split.
+- In the Telegram app itself (for example on iPhone) the parts appear as separate files named like `Movie.mkv.001of003.tdsplit-3fa2c9d1` and can't be joined there.
 
 ## Folder Sync (desktop)
 

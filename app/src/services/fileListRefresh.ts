@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { formatBytes } from '../utils';
+import { parseSplitPartName, splitPartName } from './splitFiles';
 
 type ListedFile = TelegramFile & { icon_type?: TelegramFile['type'] };
 
@@ -163,11 +164,26 @@ export function updateFileQueryData(
     predicate: query => ownerId === undefined || query.queryKey.length >= 3 && query.queryKey[query.queryKey.length - 1] === ownerId,
   }, current => {
     if (!current) return current;
+    // A file split into parts is changed with all of its parts.
+    const targets = new Set(messageIds);
+    const groups = new Set<string>();
+    for (const file of current) {
+      const part = (file.folder_id ?? null) === folderId && messageIds.has(file.id) ? parseSplitPartName(file.name) : null;
+      if (part) groups.add(`${part.group}:${part.count}`);
+    }
+    if (groups.size) for (const file of current) {
+      const part = (file.folder_id ?? null) === folderId ? parseSplitPartName(file.name) : null;
+      if (part && groups.has(`${part.group}:${part.count}`)) targets.add(file.id);
+    }
     let changed = false;
     const next = current.flatMap(file => {
-      if ((file.folder_id ?? null) !== folderId || !messageIds.has(file.id)) return [file];
+      if ((file.folder_id ?? null) !== folderId || !targets.has(file.id)) return [file];
       changed = true;
       const updated = update(file);
+      const part = parseSplitPartName(file.name);
+      if (updated && part && updated.name !== file.name && !parseSplitPartName(updated.name)) {
+        return [{ ...updated, name: splitPartName(updated.name, part) }];
+      }
       return updated ? [updated] : [];
     });
     return changed ? next : current;

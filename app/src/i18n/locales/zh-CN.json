@@ -1633,6 +1633,13 @@
     "password": "密码验证失败。",
     "verify_bundle": "请检查口令和已保存的恢复包副本。",
     "replace_keys": "此恢复包缺少部分密钥。替换保险库可能导致使用这些密钥的文件无法读取。要继续吗？",
-    "file_limit": "文件超过 Telegram 的大小限制，请分割后再上传。"
+    "file_limit": "超过 2 GB 的受保护（加密）文件暂时无法上传。请不加保护上传，Telegram Drive XP 会自动将其分卷。"
+  },
+  "split_files": {
+    "parts_label": "{{count}} 个分卷",
+    "incomplete_label": "{{count}} 个分卷中缺少 {{missing}} 个",
+    "open_hint": "“{{name}}”以 {{count}} 个分卷保存。下载后即可打开，分卷会自动合并。",
+    "download": "下载",
+    "no_share": "“{{name}}”以分卷保存，无法通过一个链接分享。请下载后分享文件。"
   }
 }

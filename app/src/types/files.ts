@@ -16,6 +16,10 @@ export interface TelegramFile {
   is_pinned?: boolean;
   last_opened_at?: number;
   offline_available?: boolean;
+  /** Telegram Drive XP: number of Telegram parts a file over 2 GB is stored in. */
+  split_parts?: number;
+  /** Parts of a split file that are not in the folder (an unfinished upload). */
+  split_missing?: number;
 }
 
 export type SmartView = 'recents' | 'favorites' | 'pinned' | 'offline' | 'large' | 'old' | 'duplicates';

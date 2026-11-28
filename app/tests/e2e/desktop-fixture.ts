@@ -34,6 +34,8 @@ export async function desktopFixture(page: Page, options: {
   heicDecoderMissing?: boolean;
   video?: boolean;
   extraPhoto?: boolean;
+  /** Lists a file over 2 GB stored as three Telegram parts (Telegram Drive XP). */
+  splitFile?: boolean;
   holdThumbnails?: boolean;
   encryptionReady?: boolean;
   vaultState?: 'none' | 'locked' | 'unlocked';
@@ -211,6 +213,11 @@ export async function desktopFixture(page: Page, options: {
           if (['cmd_get_groups', 'cmd_get_cached_files', 'cmd_get_sync_jobs', 'cmd_list_shares', 'cmd_list_cached_files'].includes(command)) return [];
           if (command === 'cmd_get_file_activity') return [file(42, 9)];
           if (command === 'cmd_touch_file_inventory') return state.inventoryPresent;
+          // Stand-in for the native backend, which deletes every part of a split file.
+          if (command === 'cmd_delete_file' && options.splitFile && [61, 62, 63].includes(args.messageId)) {
+            (state as any).splitDeleted = true;
+            return true;
+          }
           if (command === 'cmd_get_files') {
             state.inventoryPresent = true;
             if (state.inventoryBuilding > 0) { state.inventoryBuilding--; throw new Error('INVENTORY_BUILDING: Reconciliation continues'); }
@@ -225,6 +232,9 @@ export async function desktopFixture(page: Page, options: {
             if (state.holdFiles && owner === '101') await fileGate;
             const files = [{ ...file(42, args.folderId, owner), ...(state.inventoryName ? { name: state.inventoryName } : {}) }];
             if (options.extraPhoto) files.push({...file(43,args.folderId,owner),name:'Holiday second photo.jpg'});
+            if (options.splitFile && !(state as any).splitDeleted) for (const [id, index, size] of [[61, 1, 1_900_000_000], [62, 2, 1_900_000_000], [63, 3, 700_000_000]]) {
+              files.push({ ...file(id, args.folderId, owner), name: `Big Movie.mkv.00${index}of003.tdsplit-3fa2c9d1`, size, file_ext: 'tdsplit-3fa2c9d1', mime_type: 'application/octet-stream', type: 'document' });
+            }
             if (options.rejectPdfStream) files.push({ ...file(78, args.folderId, owner), name: 'Unavailable.pdf', file_ext: 'pdf', mime_type: 'application/pdf', size: 200 * 1024 * 1024, type: 'document' });
             if (options.pdfBase64) files.push({ ...file(77, args.folderId, owner), name: 'Fixture report.pdf', mime_type: 'application/pdf', file_ext: 'pdf', type: 'document' });
             const result = { ownerId: owner, folderId: args.folderId, requestId: args.requestId, files };

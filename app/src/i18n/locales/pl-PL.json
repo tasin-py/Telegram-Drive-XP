@@ -1647,6 +1647,13 @@
     "password": "Nie udało się zweryfikować hasła.",
     "verify_bundle": "Sprawdź hasło i swoją kopię pakietu.",
     "replace_keys": "W pakiecie brakuje kluczy. Zastąpienie sejfu może uniemożliwić odczyt plików, które ich używają. Kontynuować?",
-    "file_limit": "Plik przekracza limit rozmiaru Telegrama. Podziel go przed wysłaniem."
+    "file_limit": "Chronionych (zaszyfrowanych) plików powyżej 2 GB nie można jeszcze przesłać. Prześlij go bez ochrony, a Telegram Drive XP automatycznie podzieli go na części."
+  },
+  "split_files": {
+    "parts_label": "Części: {{count}}",
+    "incomplete_label": "Brakuje {{missing}} z {{count}} części",
+    "open_hint": "Plik „{{name}}” jest zapisany w {{count}} częściach. Pobierz go, aby otworzyć; części zostaną połączone automatycznie.",
+    "download": "Pobierz",
+    "no_share": "Plik „{{name}}” jest zapisany w częściach, więc nie można go udostępnić jednym linkiem. Pobierz go i udostępnij plik."
   }
 }

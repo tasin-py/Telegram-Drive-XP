@@ -1633,6 +1633,13 @@
     "password": "Parola doğrulanamadı.",
     "verify_bundle": "Parola ifadesini ve paketin elinizdeki kopyasını kontrol edin.",
     "replace_keys": "Pakette bazı anahtarlar eksik. Kasayı değiştirirseniz bu anahtarları kullanan dosyalar okunamayabilir. Devam edilsin mi?",
-    "file_limit": "Dosya Telegram boyut sınırını aşıyor. Yüklemeden önce bölün."
+    "file_limit": "2 GB üzerindeki korumalı (şifreli) dosyalar henüz yüklenemiyor. Korumasız yükleyin, Telegram Drive XP onu otomatik olarak parçalara ayırır."
+  },
+  "split_files": {
+    "parts_label": "{{count}} parça",
+    "incomplete_label": "{{count}} parçadan {{missing}} tanesi eksik",
+    "open_hint": "\"{{name}}\" {{count}} parça halinde saklanıyor. Açmak için indirin; parçalar otomatik olarak birleştirilir.",
+    "download": "İndir",
+    "no_share": "\"{{name}}\" parçalar halinde saklandığı için tek bir bağlantıyla paylaşılamaz. İndirip dosyayı paylaşın."
   }
 }

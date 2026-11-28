@@ -1633,6 +1633,13 @@
     "password": "Das Passwort konnte nicht bestätigt werden.",
     "verify_bundle": "Passphrase und Kopie des Pakets prüfen.",
     "replace_keys": "Im Paket fehlen Schlüssel. Beim Ersetzen des Tresors können Dateien, die diese Schlüssel verwenden, unlesbar werden. Fortfahren?",
-    "file_limit": "Die Datei überschreitet das Größenlimit von Telegram. Teile sie vor dem Hochladen auf."
+    "file_limit": "Geschützte (verschlüsselte) Dateien über 2 GB können noch nicht hochgeladen werden. Lade die Datei ohne Schutz hoch, dann teilt Telegram Drive XP sie automatisch in Teile."
+  },
+  "split_files": {
+    "parts_label": "{{count}} Teile",
+    "incomplete_label": "{{missing}} von {{count}} Teilen fehlen",
+    "open_hint": "„{{name}}“ ist in {{count}} Teilen gespeichert. Lade die Datei herunter, um sie zu öffnen; die Teile werden automatisch zusammengefügt.",
+    "download": "Herunterladen",
+    "no_share": "„{{name}}“ ist in Teilen gespeichert und kann nicht als ein Link geteilt werden. Lade die Datei herunter und teile sie stattdessen."
   }
 }
